@@ -6,6 +6,7 @@ import {
   BookOpen,
   ChartNoAxesCombined,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   CircleCheck,
   GraduationCap,
@@ -48,11 +49,13 @@ import { prepareCapture } from './capture'
 import { Difficulty, Halls, Meta, Modal, Preferences, Preview, Wand } from './ui'
 import './style.css'
 const Tutorial = lazy(() => import('./tutorial/Tutorial'))
+const SheetMusic = lazy(() => import('./sheet/SheetMusic'))
 
 const tabs = ['Podium', 'Repertoire', 'Academy', 'Tutorial', 'Progress'] as const
 type Tab = (typeof tabs)[number]
 const tabIcons = [Wand, Library, GraduationCap, BookOpen, ChartNoAxesCombined]
-const featured = byId('joy')
+const beginners = pieces.filter((p) => p.difficulty === 'Beginner')
+const library = [...beginners, ...pieces.filter((p) => p.difficulty !== 'Beginner')]
 
 function App() {
   const currentTab = () => tabs.find((t) => location.hash.split('/')[0] === '#' + t.toLowerCase()) ?? tabs[0]
@@ -62,6 +65,15 @@ function App() {
   const [history, setHistory] = useState<Result[]>(() => read('history', []))
   const [session, setSession] = useState<Session | null>(null)
   const [dialog, setDialog] = useState<'settings' | 'hall' | Piece | null>(null)
+  const [sheet, setSheet] = useState<Piece | null>(null)
+  const [featured, setFeatured] = useState(
+    () => beginners.find((p) => p.id === read('nextFeature', 'joy')) ?? beginners[0],
+  )
+  const featureIndex = beginners.indexOf(featured)
+  const upcoming = beginners[(featureIndex + 1) % beginners.length]
+  useEffect(() => {
+    if (page === 'Podium' && !session) save('nextFeature', upcoming.id)
+  }, [page, session, upcoming])
   const [sound, setSound] = useState<string | null>(null)
   const [msg, setMsg] = useState('')
   const [filter, setFilter] = useState('All pieces')
@@ -96,7 +108,16 @@ function App() {
   }
   const close = () => {
     stop()
+    setSheet(null)
     setDialog(null)
+  }
+  function viewMusic(piece: Piece) {
+    stop()
+    setSheet(piece)
+  }
+  function stepFeature(delta: number) {
+    stop()
+    setFeatured(beginners[(featureIndex + delta + beginners.length) % beginners.length])
   }
   function launch(next: Session) {
     close()
@@ -170,7 +191,7 @@ function App() {
       <article className="score-card" key={p.id}>
         <button className="cover" onClick={() => open(p)} aria-label={'Open ' + p.title}>
           <img
-            src={p.id === featured.id ? art(p) : '/art/' + p.id + '-card.webp'}
+            src={p.id === 'joy' ? art(p) : '/art/' + p.id + '-card.webp'}
             decoding="async"
             fetchPriority="low"
             alt=""
@@ -198,7 +219,7 @@ function App() {
       </article>
     )
   }
-  const catalog = pieces.filter(
+  const catalog = library.filter(
     (p) =>
       (filter === 'All pieces' || filter === p.difficulty || (filter === 'Saved' && saved.includes(p.id))) &&
       (p.title + ' ' + p.composer).toLowerCase().includes(query.toLowerCase().trim()),
@@ -259,17 +280,43 @@ function App() {
           <section className="hero">
             <div className="hero-shade" />
             <div className="wrap hero-inner">
-              <div className="feature">
+              <div className={'feature feature-' + featured.id}>
                 <div className="eyebrow featured">
                   <span className="diamond" />
                   Featured piece
+                  <div className="feature-steps">
+                    <button aria-label="Previous beginner piece" onClick={() => stepFeature(-1)}>
+                      <ChevronLeft size={16} />
+                    </button>
+                    <span>
+                      {featureIndex + 1} / {beginners.length}
+                    </span>
+                    <button aria-label="Next beginner piece" onClick={() => stepFeature(1)}>
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
                 </div>
-                <h1>
-                  Ode <em>to</em> Joy
+                <h1 key={featured.id}>
+                  {featured.id === 'joy' ? (
+                    <>
+                      Ode <em>to</em> Joy
+                    </>
+                  ) : featured.id === 'minuet' ? (
+                    <>
+                      Minuet <em>in</em> G
+                    </>
+                  ) : featured.id === 'twinkle' ? (
+                    <>
+                      Twinkle, <em>Twinkle</em>
+                    </>
+                  ) : (
+                    featured.title
+                  )}
                 </h1>
                 <p>
                   {featured.composer}
-                  <span className="sep">·</span>Symphony No. 9
+                  <span className="sep">·</span>
+                  {featured.movement.split(' · ')[0]}
                 </p>
                 <Meta piece={featured} />
                 <div className="actions">
@@ -278,6 +325,15 @@ function App() {
                     Start conducting
                   </button>
                   <Preview active={sound === featured.id} onClick={() => preview(featured)} />
+                  <button
+                    className="link feature-sheet"
+                    aria-label="Sheet music"
+                    title="Sheet music"
+                    onClick={() => viewMusic(featured)}
+                  >
+                    <BookOpen size={18} />
+                    <span>Sheet music</span>
+                  </button>
                 </div>
               </div>
               <button
@@ -290,7 +346,12 @@ function App() {
                 <ChevronDown size={16} />
               </button>
             </div>
-            <HeroArt obscured={!!dialog} />
+            <HeroArt
+              obscured={!!dialog || !!sheet}
+              advance={() => {
+                if (!sound && !document.activeElement?.closest('.feature')) setFeatured(upcoming)
+              }}
+            />
           </section>
           <section className="wrap shelf">
             <div className="section-head">
@@ -495,7 +556,21 @@ function App() {
           <small>Progress and saved pieces stay in this browser.</small>
         </main>
       )}
-      {dialog && (
+      {sheet && (
+        <Suspense fallback={null}>
+          <SheetMusic
+            piece={sheet}
+            prefs={prefs}
+            patch={patch}
+            close={() => setSheet(null)}
+            conduct={() => {
+              patch({ follow: true })
+              launch({ piece: sheet })
+            }}
+          />
+        </Suspense>
+      )}
+      {dialog && !sheet && (
         <Modal label={typeof dialog === 'string' ? dialog : dialog.title} close={close}>
           {dialog === 'settings' ? (
             <>
@@ -520,6 +595,10 @@ function App() {
                 {dialog.movement} · {dialog.key} · {dialog.meter}/4
               </p>
               <Meta piece={dialog} />
+              <button className="link open-sheet" onClick={() => viewMusic(dialog)}>
+                <BookOpen size={17} /> Sheet music
+                <ChevronRight size={16} />
+              </button>
               <div className="actions">
                 <button className="primary" onClick={() => launch({ piece: dialog })}>
                   <Wand />

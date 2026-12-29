@@ -960,3 +960,103 @@ p.problem {
     flex-wrap: wrap;
   }
 }
+
+.score-setting,
+.score-setting label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.score-setting {
+  justify-content: space-between;
+  padding-bottom: 4px;
+}
+.score-setting label {
+  cursor: pointer;
+  min-height: 36px;
+}
+.score-setting input,
+.sheet-tools input {
+  accent-color: var(--gold);
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  cursor: pointer;
+}
+.room-controls button[aria-pressed='true'] {
+  color: var(--gold);
+  border-color: #edc28899;
+}
+.playing-title {
+  min-width: 0;
+}
+.playing-title :is(h3, small) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.live-score {
+  position: absolute;
+  pointer-events: none;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 222px;
+  width: min(56vw, 616px);
+  border-radius: 13px;
+  background: linear-gradient(110deg, #fff8e9, #f5e7cd);
+  box-shadow: 0 6px 32px #0008;
+  padding: 5px 14px 10px;
+}
+@media (max-width: 880px), (max-height: 550px), (max-width: 1030px) and (max-height: 650px) {
+  .live-score {
+    width: min(92vw, 345px);
+    padding: 4px 10px 9px;
+  }
+}
+@media (max-width: 740px) and (min-height: 551px) {
+  .play-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .scoreboard {
+    grid-column: 1 / -1;
+  }
+  .playing-title {
+    max-width: 100%;
+  }
+  .live-score {
+    bottom: calc(224px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 740px) and (max-height: 700px) and (min-height: 551px) {
+  .play-top {
+    gap: 6px;
+    padding-top: 8px;
+  }
+  .room:has(.live-score) .pattern-panel,
+  .room:has(.live-score) .camera-box {
+    top: 122px;
+    width: 96px;
+  }
+  .live-score {
+    width: min(89vw, 290px);
+    bottom: calc(212px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .pattern-panel {
+    top: auto;
+  }
+  .cue-panel {
+    width: auto;
+  }
+  .playing-title {
+    max-width: 100%;
+  }
+  .live-score {
+    top: 57px;
+    bottom: auto;
+    width: min(48vw, 340px, calc((100dvh - 200px) * 2.5));
+  }
+}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { preload } from 'react-dom'
 import { Pause, Play } from 'lucide-react'
 import { read, save } from './model'
@@ -21,7 +21,7 @@ function opening() {
   return Number.isInteger(i) && portraits[i] ? i : 0
 }
 
-export default function HeroArt({ obscured }: { obscured: boolean }) {
+export default function HeroArt({ obscured, advance }: { obscured: boolean; advance: () => void }) {
   const [layers, setLayers] = useState(() => [opening()])
   const current = layers.at(-1)!
   const [pending, request] = useState<number | null>(current)
@@ -29,6 +29,10 @@ export default function HeroArt({ obscured }: { obscured: boolean }) {
   const controls = useRef<HTMLDivElement>(null)
   const [paused, setPaused] = useState(() => read('pausePortraits', false))
   const [reduced, setReduced] = useState(motion.matches)
+  const rotate = useEffectEvent(() => {
+    request(next(lastAttempt.current))
+    advance()
+  })
 
   // Prioritize just this visit's image. Full-size paintings stay off the gameplay path.
   preload(url(current), { as: 'image', fetchPriority: 'high' })
@@ -75,8 +79,7 @@ export default function HeroArt({ obscured }: { obscured: boolean }) {
     let visible = false
     function schedule() {
       clearTimeout(timer)
-      if (visible && !document.hidden)
-        timer = window.setTimeout(() => request(next(lastAttempt.current)), 12000)
+      if (visible && !document.hidden) timer = window.setTimeout(() => rotate(), 12000)
     }
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting
@@ -118,7 +121,7 @@ export default function HeroArt({ obscured }: { obscured: boolean }) {
         {!reduced && !saveData && (
           <button
             aria-label={label}
-            title={label}
+            title={paused ? 'Resume portraits and featured music' : 'Pause portraits and featured music'}
             onClick={() => {
               if (!paused) request(null)
               setPaused(!paused)

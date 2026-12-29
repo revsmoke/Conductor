@@ -38,6 +38,8 @@ import Results from './Results'
 import './performance.css'
 
 const Tutorial = lazy(() => import('./tutorial/Tutorial'))
+const SheetMusic = lazy(() => import('./sheet/SheetMusic'))
+const LiveScore = lazy(() => import('./sheet/LiveScore'))
 
 type Props = {
   session: Session
@@ -54,7 +56,7 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
   const { piece, lesson } = session
   const hall = halls[prefs.hall]
   const [view, setView] = useState<'setup' | 'playing' | 'paused' | 'end'>('setup')
-  const [modal, setModal] = useState<'hall' | 'prefs' | null>(null)
+  const [modal, setModal] = useState<'hall' | 'prefs' | 'sheet' | null>(null)
   const [help, setHelp] = useState<Topic>()
   const [challenge, setChallenge] = useState(false)
   const [speed, setSpeed] = useState(1)
@@ -353,6 +355,17 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
   }
   const nav = (
     <div className="room-controls">
+      {running && (
+        <button
+          className="icon"
+          aria-label={prefs.follow ? 'Hide score' : 'Show score'}
+          title={prefs.follow ? 'Hide score' : 'Show score'}
+          aria-pressed={prefs.follow}
+          onClick={() => patch({ follow: !prefs.follow })}
+        >
+          <BookOpen />
+        </button>
+      )}
       {view === 'setup' && (
         <button className="link setup-help" onClick={() => openTutorial(manual ? 'manual' : 'webcam')}>
           <BookOpen size={16} /> Tutorial
@@ -442,6 +455,19 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
                   <option value="1.15">115% · Fast</option>
                 </select>
               </label>
+              <div className="score-setting">
+                <button className="link" onClick={() => setModal('sheet')}>
+                  <BookOpen size={17} /> Sheet music
+                </button>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={prefs.follow}
+                    onChange={(e) => patch({ follow: e.target.checked })}
+                  />
+                  Follow score
+                </label>
+              </div>
               <div className={'input-choice' + (usingCam ? ' camera-active' : '')}>
                 {!usingCam && !manual ? (
                   <>
@@ -597,6 +623,17 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
               <span>{g.count === piece.meter ? 'Next beat · Down' : 'Count in'}</span>
             </div>
           )}
+          {prefs.follow && (
+            <Suspense fallback={null}>
+              <LiveScore
+                piece={piece}
+                beat={g.current}
+                end={g.length}
+                names={prefs.noteNames}
+                counting={g.counting}
+              />
+            </Suspense>
+          )}
           {prefs.guide && !g.counting && (
             <div className="pattern-panel">
               <Pattern pattern={pattern} speed={tempo} game={g} />
@@ -695,6 +732,9 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
             <button className="link" onClick={setup}>
               Change controls
             </button>
+            <button className="link" onClick={() => setModal('sheet')}>
+              Sheet music
+            </button>
             <button className="link" onClick={exit}>
               Exit
             </button>
@@ -721,23 +761,29 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
           {...{ result, session, recording, exit, change, setup }}
         />
       )}
-      {modal && (
-        <Modal close={() => setModal(null)} label={modal === 'hall' ? 'Orchestra' : 'Settings'}>
-          {modal === 'hall' ? (
-            <Halls
-              hall={prefs.hall}
-              choose={(hall) => {
-                patch({ hall })
-                setModal(null)
-              }}
-            />
-          ) : (
-            <>
-              <h2>Settings</h2>
-              <Preferences {...{ prefs, patch }} />
-            </>
-          )}
-        </Modal>
+      {modal === 'sheet' ? (
+        <Suspense fallback={null}>
+          <SheetMusic {...{ piece, prefs, patch, lesson, tempo }} close={() => setModal(null)} />
+        </Suspense>
+      ) : (
+        modal && (
+          <Modal close={() => setModal(null)} label={modal === 'hall' ? 'Orchestra' : 'Settings'}>
+            {modal === 'hall' ? (
+              <Halls
+                hall={prefs.hall}
+                choose={(hall) => {
+                  patch({ hall })
+                  setModal(null)
+                }}
+              />
+            ) : (
+              <>
+                <h2>Settings</h2>
+                <Preferences {...{ prefs, patch }} />
+              </>
+            )}
+          </Modal>
+        )
       )}
     </main>
   )

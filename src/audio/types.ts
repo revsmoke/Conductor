@@ -43,6 +43,13 @@ export type Note = {
   duration: number // in beats
 }
 
+/** Concert-pitch lead line in beats, before articulation. A pitch of zero is a written rest. */
+export type MelodyNote = {
+  at: number
+  pitch: number
+  duration: number
+}
+
 export type Piece = {
   id: string
   title: string
@@ -54,6 +61,7 @@ export type Piece = {
   movement: string
   difficulty: 'Beginner' | 'Intermediate' | 'Advanced'
   notes: Note[][]
+  melody: MelodyNote[]
 }
 
 export type TakeBeat = {

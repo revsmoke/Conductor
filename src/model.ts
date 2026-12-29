@@ -81,6 +81,8 @@ export type Settings = {
   click: boolean
   guide: boolean
   cameraView: boolean
+  follow: boolean
+  noteNames: boolean
 }
 export const defaults: Settings = {
   volume: 0.78,
@@ -89,6 +91,8 @@ export const defaults: Settings = {
   click: false,
   guide: true,
   cameraView: true,
+  follow: false,
+  noteNames: true,
 }
 export type Session = { piece: Piece; lesson?: Lesson }
 export type Result = {

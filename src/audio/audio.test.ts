@@ -91,6 +91,24 @@ function readSMF(bytes: Buffer) {
 }
 
 for (const piece of pieces) {
+  test(piece.id + ' has a complete written lead line matching the sounding notes', () => {
+    let end = 0
+    for (const { at, pitch, duration } of piece.melody) {
+      assert.equal(at, end, 'Any silence must be an explicit rest')
+      assert.ok(Number.isInteger(pitch) && pitch >= 0 && pitch < 128)
+      assert.ok(duration > 0 && Number.isInteger(8 * duration), 'Written rhythm includes articulation')
+      assert.ok((at % piece.meter) + duration <= piece.meter, 'A barline requires a split note')
+      end = at + duration
+      if (!pitch) continue
+      const beat = Math.floor(at)
+      assert.ok(
+        piece.notes[beat].some((n) => n.pitch === pitch && n.offset === at - beat && n.duration <= duration),
+        `Missing pitch ${pitch} at beat ${at}`,
+      )
+    }
+    assert.equal(end, piece.beats)
+  })
+
   test(piece.id + ' has playable notes and exports the complete variable-tempo take', async () => {
     assert.equal(piece.beats % piece.meter, 0)
     assert.equal(piece.beats, piece.notes.length)
@@ -123,6 +141,17 @@ for (const piece of pieces) {
     assert.deepEqual(notes.sort(), expected.sort())
   })
 }
+
+test('the lead retains rests and follows the players through register changes', () => {
+  const grieg = pieces.find((p) => p.id === 'mountain')!
+  const starts = [0, 32, 64].map((at) => grieg.melody.find((note) => note.at === at)?.pitch)
+  assert.deepEqual(starts, [47, 59, 71])
+  assert.deepEqual(
+    grieg.melody.find((note) => note.at === 95),
+    { at: 95, pitch: 0, duration: 1 },
+  )
+  assert.deepEqual(grieg.melody.at(-1), { at: 98, pitch: 83, duration: 2 })
+})
 
 test('shortened takes have no trailing notes or phantom beats', async () => {
   const file = exportMidi(pieces[0], [{ beat: 0, bpm: 90, dynamics: 0.8 }])

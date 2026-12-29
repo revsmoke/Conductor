@@ -34,6 +34,7 @@ function make({ challenge = false, meter = 4, bpm = 120, beats = 8, id = '' } = 
     bpm,
     beats,
     notes: [],
+    melody: [],
   }
   const lesson: Lesson | undefined = id
     ? { id, title: '', piece: 'test', beats, bpm, info: '', goal: '' }

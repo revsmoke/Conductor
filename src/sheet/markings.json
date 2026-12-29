@@ -1,0 +1,174 @@
+{
+  "joy": [
+    {
+      "dynamic": "mp",
+      "cue": "Start with gentle beats as the melody climbs."
+    },
+    {
+      "dynamic": "mf",
+      "cue": "Open your right arm slightly for the returning tune."
+    },
+    {
+      "dynamic": "mp",
+      "cue": "Keep your wrist loose through the quicker notes."
+    },
+    {
+      "dynamic": "f",
+      "cue": "Lift your left hand as the full orchestra returns."
+    }
+  ],
+  "twinkle": [
+    {
+      "dynamic": "mp",
+      "cue": "Give the opening pairs of notes even, rounded beats."
+    },
+    {
+      "dynamic": "mf",
+      "cue": "Lower your left hand gently as each phrase descends."
+    },
+    {
+      "dynamic": "mf",
+      "cue": "Mark both beats of each long note."
+    }
+  ],
+  "minuet": [
+    {
+      "dynamic": "mp",
+      "cue": "Give each first beat a graceful downward sweep."
+    },
+    {
+      "dynamic": "p",
+      "cue": "Use light wrist movements through the winding melody."
+    },
+    {
+      "dynamic": "mf",
+      "cue": "Raise your left hand as the opening tune returns."
+    },
+    {
+      "dynamic": "mp",
+      "cue": "Mark all three beats as the flute holds its final note."
+    }
+  ],
+  "largo": [
+    {
+      "dynamic": "mp",
+      "cue": "Keep four steady beats while the clarinet plays dotted rhythms."
+    },
+    {
+      "dynamic": "mf",
+      "cue": "Lift your left hand for the higher repeating phrase."
+    },
+    {
+      "dynamic": "p",
+      "cue": "Let your shoulders relax as the opening melody returns."
+    }
+  ],
+  "night": [
+    {
+      "dynamic": "f",
+      "cue": "Give crisp downbeats and keep moving through the rests."
+    },
+    {
+      "dynamic": "mf",
+      "cue": "Keep your right hand steady through the quick flourishes."
+    },
+    {
+      "dynamic": "f",
+      "cue": "Use springy beats as the repeated notes climb."
+    },
+    {
+      "dynamic": "mf",
+      "cue": "Give a clear rebound before each short rest."
+    },
+    {
+      "dynamic": "f",
+      "cue": "Keep firm beats right through the final rest."
+    }
+  ],
+  "danube": [
+    {
+      "dynamic": "mp",
+      "cue": "Shape each group of three with a buoyant downbeat."
+    },
+    {
+      "dynamic": "mf",
+      "cue": "Let your wrist float through the rests between high notes."
+    },
+    {
+      "dynamic": "mp",
+      "cue": "Keep your left hand low as the notes climb."
+    },
+    {
+      "dynamic": "p",
+      "cue": "Keep the three beats light beneath the high notes."
+    },
+    {
+      "dynamic": "mf",
+      "cue": "Raise your left hand for the leap upward."
+    },
+    {
+      "dynamic": "f",
+      "cue": "Give the high repeated notes a lively wrist rebound."
+    },
+    {
+      "dynamic": "mf",
+      "cue": "Broaden your beats as the melody reaches its peak."
+    },
+    {
+      "dynamic": "mp",
+      "cue": "Give a gentle downbeat even on the rest."
+    }
+  ],
+  "spring": [
+    {
+      "dynamic": "mf",
+      "cue": "Use buoyant beats beneath the quick opening notes."
+    },
+    {
+      "dynamic": "mp",
+      "cue": "Keep your wrist flexible through the repeated rising figures."
+    },
+    {
+      "dynamic": "mf",
+      "cue": "Keep moving through the long note before the repeat."
+    },
+    {
+      "dynamic": "mp",
+      "cue": "Make your beats lighter for the softer echo."
+    },
+    {
+      "dynamic": "f",
+      "cue": "Lift your left hand as the flute rejoins the violins."
+    }
+  ],
+  "mountain": [
+    {
+      "dynamic": "p",
+      "cue": "Start with small, close beats for the low melody."
+    },
+    {
+      "dynamic": "p",
+      "cue": "Give each beat a quiet bounce through the repeated pattern."
+    },
+    {
+      "dynamic": "mp",
+      "cue": "Raise your left hand slightly as the tune moves higher."
+    },
+    {
+      "dynamic": "mf",
+      "cue": "Keep your wrist springy through the climbing notes."
+    },
+    {
+      "dynamic": "mf",
+      "cue": "Use wider beats for this higher, livelier repeat."
+    },
+    {
+      "dynamic": "f",
+      "cue": "Hold your left hand high through the final climb."
+    },
+    {
+      "dynamic": "f",
+      "cue": "Cue three chords, then mark beat four as the last rings."
+    }
+  ]
+}

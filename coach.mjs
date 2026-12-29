@@ -6,6 +6,9 @@ const inflate = promisify(gunzip)
 // It never needs camera frames, a microphone, a user prompt or stored audio.
 const pieces = new Map([
   ['joy', 'Ode to Joy, Beethoven'],
+  ['twinkle', 'Twinkle, Twinkle, Mozart K. 265 theme arranged in four'],
+  ['minuet', 'Minuet in G, Christian Petzold'],
+  ['largo', 'Largo from Symphony No. 9, Dvořák'],
   ['night', 'Eine kleine Nachtmusik, Mozart'],
   ['danube', 'The Blue Danube, Strauss'],
   ['spring', 'Spring, Vivaldi'],

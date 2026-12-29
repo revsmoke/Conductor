@@ -39,7 +39,7 @@ test('Coach accepts only bounded same-origin audio from an identified study', as
   assert.equal(payload.model, 'gpt-6.3-astra')
   assert.equal(payload.store, false)
   assert.equal(payload.input[0].content[1].audio_url, 'data:audio/wav;base64,' + body.toString('base64'))
-  for (let i = 0; i < 3; i++) assert.equal((await request()).status, 200)
+  for (const id of ['twinkle', 'minuet', 'largo']) assert.equal((await request(id)).status, 200)
   assert.equal((await request()).status, 429)
 })
 
