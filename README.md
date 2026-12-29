@@ -6,6 +6,8 @@ Conduct an orchestra with your webcam, mouse, keyboard or touchscreen. Practice 
 
 ![The Podium key art](public/art/joy.webp)
 
+Browse the [six concert portraits](PORTRAITS.md) with the dots on the home page. Pause the crossfade to stay with a favorite. Changing the artwork leaves the music and orchestra settings alone.
+
 ## Play
 
 - [Tutorial](https://thepodium.fun/#tutorial) teaches the downbeat, keyboard and touch input, webcam technique, game modes and scoring. Choose any chapter from the main navigation or open it from setup. The camera demonstration works without permission. The live exercise requests video only when you select **Enable webcam**. Tutorial exercises save chapter checks separately from XP, scores and performance history.

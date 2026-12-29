@@ -231,7 +231,49 @@ nav a:hover,
   pointer-events: none;
 }
 .hero-image {
-  background: url(/art/joy.webp) center 27% / cover no-repeat;
+  z-index: -2;
+  background: center 10% / cover no-repeat;
+}
+.hero-image.entering {
+  animation: portrait-in 1.6s ease-in-out;
+}
+@keyframes portrait-in {
+  from {
+    opacity: 0;
+  }
+}
+.portraits {
+  display: flex;
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  align-items: center;
+}
+.portraits button {
+  width: 24px;
+  height: 36px;
+  padding: 0;
+  color: #fff9;
+  border-radius: 8px;
+}
+.portraits button:not([aria-pressed]) {
+  width: 34px;
+}
+.portraits span {
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 6px;
+  box-shadow: 0 1px 4px #0007;
+  transition: width 0.35s;
+}
+.portraits button:hover,
+.portraits button[aria-pressed='true'] {
+  color: var(--gold);
+}
+.portraits button[aria-pressed='true'] span {
+  width: 18px;
 }
 .hero-shade {
   background:
@@ -870,7 +912,7 @@ input[role='switch']:checked:before {
 }
 @media (min-width: 1850px) {
   .hero-image {
-    background-position: center 20%;
+    background-position: center 4%;
   }
 }
 @media (max-width: 1120px) {
@@ -936,7 +978,7 @@ input[role='switch']:checked:before {
     font-size: 76px;
   }
   .hero-image {
-    background-position: 68% top;
+    background-position: 96% top;
   }
   .hall {
     bottom: 17px;
@@ -946,6 +988,18 @@ input[role='switch']:checked:before {
   }
   .lesson-copy {
     flex: 1;
+  }
+}
+@media (min-width: 741px) and (max-width: 1000px) {
+  .hero-shade {
+    background-image:
+      linear-gradient(90deg, #0b0a0cf5 0%, #0c0b0dc9 32%, #0d0c0e80 46%, transparent 68%),
+      linear-gradient(0deg, var(--bg), #101012aa 9%, transparent 40%);
+  }
+  .portraits {
+    left: var(--edge);
+    transform: none;
+    bottom: 8px;
   }
 }
 @media (max-width: 740px) {
@@ -1005,7 +1059,17 @@ input[role='switch']:checked:before {
   }
   .hero-image {
     background-size: auto 74%;
-    background-position: 81% top;
+    background-position: 98% top;
+  }
+  .portraits {
+    top: 8px;
+    bottom: auto;
+    left: calc(var(--edge) - 6px);
+    transform: none;
+    background: #10101288;
+    border-radius: 20px;
+    padding-left: 6px;
+    padding-right: 3px;
   }
   .hero-shade {
     background:

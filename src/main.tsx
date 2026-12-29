@@ -42,6 +42,7 @@ import {
   type Session,
   type Settings as Prefs,
 } from './model'
+import HeroArt from './HeroArt'
 import Performance from './Performance'
 import { prepareCapture } from './capture'
 import { Difficulty, Halls, Meta, Modal, Preferences, Preview, Wand } from './ui'
@@ -256,7 +257,6 @@ function App() {
       {page === 'Podium' && (
         <main>
           <section className="hero">
-            <div className="hero-image" />
             <div className="hero-shade" />
             <div className="wrap hero-inner">
               <div className="feature">
@@ -290,6 +290,7 @@ function App() {
                 <ChevronDown size={16} />
               </button>
             </div>
+            <HeroArt obscured={!!dialog} />
           </section>
           <section className="wrap shelf">
             <div className="section-head">
