@@ -1,0 +1,236 @@
+.cam-lesson {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(20px, 3vw, 42px);
+  --cam-mint: #97d7c1;
+}
+.cam-practice {
+  text-align: center;
+}
+.cam-monitor {
+  position: relative;
+  isolation: isolate;
+  border-radius: 18px;
+  aspect-ratio: 4/3;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 52% 25%, #64453355, transparent 54%),
+    linear-gradient(120deg, #192322, #1c191b 60%, #302219);
+  box-shadow: inset 0 0 0 1px #ffffff1c;
+}
+.cam-monitor video,
+.cam-monitor canvas,
+.cam-pose {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.cam-monitor video {
+  transform: scaleX(-1);
+}
+.cam-monitor::after {
+  content: '';
+  position: absolute;
+  inset: 75% 0 0;
+  z-index: 1;
+  background: linear-gradient(transparent, #0d0d10db);
+  pointer-events: none;
+}
+.cam-legend,
+.cam-hint {
+  position: absolute;
+  z-index: 2;
+  inset: 12px 12px auto;
+  font-size: clamp(11px, 1vw, 13px);
+  font-weight: 650;
+}
+.cam-legend {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+.cam-legend span {
+  border-radius: 20px;
+  padding: 6px 11px;
+  background: #0a0b0de6;
+  color: var(--gold);
+}
+.cam-legend span:first-child {
+  color: var(--cam-mint);
+}
+.cam-hint {
+  top: auto;
+  bottom: 10px;
+  font-weight: 550;
+  text-shadow: 0 1px 4px #000;
+}
+.cam-last {
+  margin-top: 8px;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold);
+  font-size: 13px;
+}
+.cam-actions {
+  margin: 15px auto 9px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  justify-content: center;
+}
+.cam-actions .secondary {
+  height: 43px;
+  padding-inline: 16px;
+  font-size: 14px;
+  gap: 8px;
+}
+.cam-practice small {
+  font-size: 12px;
+}
+.cam-lesson .cam-error {
+  color: #ffb6a3;
+  margin-block: 10px;
+  font-size: 14px;
+}
+.cam-instructions ol {
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 15px;
+}
+.cam-instructions li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 12px;
+}
+.cam-instructions li > span {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 600;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #edc28866;
+}
+.cam-instructions li:nth-child(2) > span {
+  color: var(--cam-mint);
+  border-color: #97d7c166;
+}
+.cam-instructions li.cam-done > span {
+  background: var(--cam-mint);
+  color: #0c2820;
+  border-color: transparent;
+}
+.cam-instructions strong {
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.68;
+}
+.cam-instructions p {
+  font-size: 14px;
+  line-height: 1.48;
+}
+.cam-instructions > p {
+  font-size: 15px;
+  color: var(--text);
+}
+.cam-instructions details {
+  border-top: 1px solid var(--line);
+  padding-block: 8px;
+}
+.cam-instructions summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--gold);
+}
+.cam-instructions summary::-webkit-details-marker {
+  display: none;
+}
+.cam-instructions details[open] svg {
+  transform: rotate(180deg);
+}
+.cam-instructions details p {
+  margin-top: 10px;
+}
+.cam-lift,
+.cam-baton-arm {
+  transform-origin: 379px 288px;
+}
+.cam-lift {
+  transition: transform 0.76s ease-in-out;
+}
+.cam-beating .cam-stroke {
+  animation: cam-beat-wrist 0.81s both;
+}
+.cam-beating .cam-baton-arm {
+  animation: cam-beat-arm 0.81s both;
+}
+@keyframes cam-beat-wrist {
+  0%,
+  100% {
+    transform: translateY(48px);
+  }
+  54% {
+    transform: translateY(-25px);
+  }
+}
+@keyframes cam-beat-arm {
+  0%,
+  100% {
+    transform: scaleY(0.5862);
+  }
+  54% {
+    transform: scaleY(1.2155);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cam-lift {
+    transition: none;
+    transform: none !important;
+  }
+  .cam-beating .cam-stroke,
+  .cam-beating .cam-baton-arm {
+    animation: none;
+  }
+}
+@media (max-width: 840px) {
+  .cam-lesson {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .cam-practice {
+    width: 100%;
+    margin-inline: auto;
+    max-width: 440px;
+  }
+}
+@media (max-width: 430px) {
+  .cam-actions {
+    column-gap: 13px;
+  }
+  .cam-actions .secondary {
+    font-size: 13px;
+    padding-inline: 12px;
+  }
+  .cam-actions .link {
+    gap: 4px;
+  }
+  .cam-legend {
+    inset: 8px 8px auto;
+  }
+  .cam-legend span {
+    padding: 4px 8px;
+  }
+}

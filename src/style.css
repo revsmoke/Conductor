@@ -1225,3 +1225,86 @@ input[role='switch']:checked:before {
     transition: none !important;
   }
 }
+
+.academy-tutorial {
+  display: flex;
+  width: 100%;
+  padding: 20px 26px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 20px;
+  background: linear-gradient(112deg, #342920, #1e1b19 78%);
+  border: 1px solid #f4c48645;
+  border-radius: 16px;
+  color: var(--gold);
+  text-align: left;
+  margin: 0 0 24px;
+}
+.academy-tutorial:hover {
+  border-color: var(--gold);
+}
+.academy-tutorial strong {
+  font: 600 26px var(--display);
+  color: var(--text);
+}
+.academy-tutorial small {
+  margin-top: 3px;
+  color: #d2c8be;
+}
+.academy-tutorial span:last-child {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+@media (min-width: 1001px) and (max-width: 1220px) {
+  .bar {
+    gap: 15px;
+  }
+  nav {
+    gap: 19px;
+  }
+  nav a {
+    gap: 5px;
+    font-size: 14px;
+  }
+  .logo {
+    font-size: 32px;
+  }
+}
+@media (min-width: 741px) and (max-width: 900px) {
+  .bar {
+    gap: 12px;
+  }
+  nav {
+    gap: 15px;
+  }
+  nav a {
+    font-size: 13px;
+  }
+}
+@media (max-width: 740px) {
+  nav a {
+    width: 20%;
+    font-size: clamp(10px, 2.8vw, 11px);
+  }
+  .academy-tutorial {
+    display: grid;
+    grid-template-columns: 24px 1fr;
+    gap: 10px 15px;
+    padding: 18px;
+  }
+  .academy-tutorial > svg {
+    align-self: start;
+    margin-top: 4px;
+  }
+  .academy-tutorial strong {
+    font-size: 23px;
+  }
+  .academy-tutorial span:last-child {
+    grid-column: 2;
+    margin: 0;
+    font-size: 14px;
+  }
+}

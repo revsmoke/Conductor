@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
   Bookmark,
+  BookOpen,
   ChartNoAxesCombined,
   ChevronDown,
   ChevronRight,
@@ -43,15 +44,16 @@ import {
 } from './model'
 import { Difficulty, Halls, Meta, Modal, Preferences, Preview, Wand } from './ui'
 import './style.css'
+const Tutorial = lazy(() => import('./tutorial/Tutorial'))
 const Performance = lazy(() => import('./Performance'))
 
-const tabs = ['Podium', 'Repertoire', 'Academy', 'Progress'] as const
+const tabs = ['Podium', 'Repertoire', 'Academy', 'Tutorial', 'Progress'] as const
 type Tab = (typeof tabs)[number]
-const tabIcons = [Wand, Library, GraduationCap, ChartNoAxesCombined]
+const tabIcons = [Wand, Library, GraduationCap, BookOpen, ChartNoAxesCombined]
 const featured = byId('joy')
 
 function App() {
-  const currentTab = () => tabs.find((t) => location.hash === '#' + t.toLowerCase()) ?? tabs[0]
+  const currentTab = () => tabs.find((t) => location.hash.split('/')[0] === '#' + t.toLowerCase()) ?? tabs[0]
   const [page, setPage] = useState<Tab>(currentTab)
   const [prefs, setPrefs] = useState<Prefs>(() => ({ ...defaults, ...read('settings', {}) }))
   const [saved, setSaved] = useState<string[]>(() => read('saved', []))
@@ -209,7 +211,9 @@ function App() {
         <div className="bar wrap">
           <button className="logo" onClick={() => navigate('Podium')}>
             <img src="/baton.svg" alt="" width="42" height="42" />
-            <span><em>The</em> Podium</span>
+            <span>
+              <em>The</em> Podium
+            </span>
           </button>
           <nav aria-label="Main">
             {tabs.map((tab, i) => {
@@ -358,11 +362,32 @@ function App() {
           )}
         </main>
       )}
+      {page === 'Tutorial' && (
+        <main className="wrap tutorial-page">
+          <Suspense fallback={<div className="loading">Preparing the tutorial…</div>}>
+            <Tutorial
+              muted={prefs.mute || !prefs.volume}
+              unmute={() => patch({ mute: false, volume: prefs.volume || 0.75 })}
+              startLesson={() => launch({ piece: byId(lessons[0].piece), lesson: lessons[0] })}
+            />
+          </Suspense>
+        </main>
+      )}
       {page === 'Academy' && (
         <main className="wrap inner-page">
           <span className="eyebrow">Conducting essentials</span>
           <h1>Academy</h1>
           <p>Practice with short, guided excerpts. Earn 65% accuracy to pass each lesson.</p>
+          <button className="academy-tutorial" onClick={() => navigate('Tutorial')}>
+            <BookOpen size={25} />
+            <span>
+              <strong>New to conducting?</strong>
+              <small>Try the controls, set up your webcam and see how scoring works.</small>
+            </span>
+            <span>
+              Open tutorial <ArrowRight size={16} />
+            </span>
+          </button>
           <div className="lessons">
             {lessons.map((l, i) => (
               <button

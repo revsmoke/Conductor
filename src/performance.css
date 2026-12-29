@@ -819,3 +819,26 @@ p.problem {
     font-size: 57px;
   }
 }
+
+.setup-help {
+  margin-right: 10px;
+}
+.results .explain-score {
+  margin-top: 12px;
+  font-size: 13px;
+}
+@media (max-width: 740px) {
+  .setup-help {
+    font-size: 13px;
+    gap: 5px;
+    margin: 0;
+  }
+  .setup:has(.camera-box.shown) .room-controls {
+    flex-wrap: wrap;
+    max-width: 145px;
+  }
+  .setup:has(.camera-box.shown) .setup-help {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}

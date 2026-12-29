@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, AudioLines, Download, RotateCcw, Sparkles } from 'lucide-react'
 import { byId, grade, lessons, type Result, type Session } from './model'
 import { exportMidi } from './audio'
@@ -43,6 +43,7 @@ function analyze(result: Result) {
   return 'You shaped the volume while keeping a clear pulse. Try a faster tempo, or lead the ensemble in concert mode.'
 }
 type Props = {
+  explain: () => void
   result: Result
   session: Session
   recording?: Blob
@@ -50,10 +51,11 @@ type Props = {
   change: (s: Session) => void
   setup: () => void
 }
-export default function Results({ result, session, recording, exit, change, setup }: Props) {
+export default function Results({ explain, result, session, recording, exit, change, setup }: Props) {
   const { piece, lesson } = session
   const { accuracy, score, streak, xp, errors } = result
   const [url, setUrl] = useState('')
+  const replay = useRef<HTMLAudioElement>(null)
   const [enabled, setEnabled] = useState(false)
   const [review, setReview] = useState('')
   const [loading, setLoading] = useState(false)
@@ -137,8 +139,19 @@ export default function Results({ result, session, recording, exit, change, setu
           {result.hits} / {errors.length} beats
         </small>
       </div>
+      <button
+        className="link explain-score"
+        onClick={() => {
+          replay.current?.pause()
+          explain()
+        }}
+      >
+        How scoring works
+      </button>
       <p>{analyze(result)}</p>
-      {url && <audio src={url} controls preload="metadata" aria-label="Replay your performance" />}
+      {url && (
+        <audio ref={replay} src={url} controls preload="metadata" aria-label="Replay your performance" />
+      )}
       <div className="downloads">
         <button
           className="link"

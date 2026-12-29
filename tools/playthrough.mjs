@@ -51,6 +51,12 @@ try {
   }
   await page.waitForSelector('.results audio')
   assert.match(await page.locator('.results').innerText(), /16 \/ 16 beats/)
+  const take = await page.locator('.results audio').getAttribute('src')
+  await click('How scoring works')
+  await page.getByRole('heading', { name: 'Read your score' }).waitFor()
+  await click('0 ms')
+  await click('Return to game')
+  assert.equal(await page.locator('.results audio').getAttribute('src'), take)
   for (const [label, header] of [
     ['MIDI', 'MThd'],
     ['Audio', 'RIFF'],

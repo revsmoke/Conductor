@@ -8,6 +8,8 @@ Conduct an orchestra with your webcam, mouse, keyboard or touchscreen. Practice 
 
 ## Play
 
+- [Tutorial](https://thepodium.fun/#tutorial) teaches the downbeat, keyboard and touch input, webcam technique, game modes and scoring. Choose any chapter from the main navigation or open it from setup. The camera demonstration works without permission. The live exercise requests video only when you select **Enable webcam**. Tutorial exercises save chapter checks separately from XP, scores and performance history.
+- [Tour the controls](https://thepodium.fun/#tutorial/rehearsal) to explore the display and conduct a two-bar rehearsal. [Read your score](https://thepodium.fun/#tutorial/score) lets you adjust eight example beats to compare timing, direction, dynamics and streak bonuses. You can also open it from your results screen.
 - **Academy** offers four short lessons. Aim for 65% accuracy to pass. The moving dot demonstrates the stroke and each numbered target marks a beat.
 - **Conduct** opens Beethoven's *Ode to Joy*. Choose a virtual ensemble, then select *Start conducting*. The Repertoire also contains studies drawn from Mozart, Strauss, Vivaldi and Grieg.
 - **Guided practice** continues between gestures and follows gradual changes in tempo. **Concert mode** waits for each cue. A silent conductor can leave a phrase suspended. Each cue schedules the next beat and its subdivisions.
@@ -29,6 +31,8 @@ npm start
 Open http://localhost:3000. Set PORT to change the production listener. For frontend development use `npm run dev` with the Node service on port 3000 for coaching. With the server running, use `node tools/playthrough.mjs` for a full browser playthrough with Playwright. Run `npm test` for gameplay, vision, score, MIDI, server and coaching tests. A Playwright installation with Chrome or Chromium supports the optional rendering and camera checks below.
 
 ## Architecture and source notes
+
+Run `node tools/tutorial.mjs` against the local server to check all five chapters, manual inputs, the camera demo, denied permission, a simulated video stream, scoring and chapter progress. Pass an HTTPS origin as the first argument to test a deployed copy.
 
 - [Scores, historical editions and synthesis](SCORES.md). The five studies use excerpts and original practice reductions. The four ensemble names describe simulated hall and mix presets. There are no recordings of, or affiliations with, those organizations.
 - [Webcam pipeline and test instructions](VISION.md). MediaPipe Gesture Recognizer and Pose Landmarker use a browser worker with local WASM and drop frames under load. Camera images stay on device. The app never requests a microphone.

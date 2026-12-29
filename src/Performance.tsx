@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { createPortal } from 'react-dom'
+import { lazy, Suspense, useEffect, useRef, useState, type PointerEvent } from 'react'
 import {
   ArrowLeft,
+  BookOpen,
   Camera,
   ChevronDown,
   Landmark,
@@ -26,12 +28,15 @@ import {
 import { Halls, Modal, Preferences, Wand, type Patch } from './ui'
 import { Game, four, three, volumeGoal, arrows } from './engine'
 import { CameraConductor, type Direction, type Point, type TrackingFrame } from './vision'
-import { StrokeDetector } from './vision/motion'
+import { SwipeInput, manualKey } from './controls'
+import type { Topic } from './tutorial/Tutorial'
 import { createStage, type Stage } from './stage'
 import { Pattern, drawHand } from './Guide'
 import { Capture } from './capture'
 import Results from './Results'
 import './performance.css'
+
+const Tutorial = lazy(() => import('./tutorial/Tutorial'))
 
 type Props = {
   session: Session
@@ -49,6 +54,7 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
   const hall = halls[prefs.hall]
   const [view, setView] = useState<'setup' | 'playing' | 'paused' | 'end'>('setup')
   const [modal, setModal] = useState<'hall' | 'prefs' | null>(null)
+  const [help, setHelp] = useState<Topic>()
   const [challenge, setChallenge] = useState(false)
   const [speed, setSpeed] = useState(1)
   const [camera, setCamera] = useState<'off' | 'starting' | 'on'>('off')
@@ -68,13 +74,7 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
   const game = useRef<Game | null>(null)
   const recorder = useRef<Capture | null>(null)
   const generation = useRef(0)
-  const pointer = useRef({
-    detector: new StrokeDetector(),
-    start: { x: 0, y: 0 },
-    last: { x: 0, y: 0 },
-    turned: false,
-    active: false,
-  })
+  const pointer = useRef(new SwipeInput())
   const running = view === 'playing'
   const g = game.current
   const pattern: Direction[] = lesson?.id === 'pulse' ? ['down'] : piece.meter === 3 ? three : four
@@ -249,7 +249,7 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
   }, [running, g])
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (modal) return
+      if (modal || help) return
       if (e.key === 'Escape') {
         if (running) pause()
         else if (view === 'paused') void begin(true)
@@ -258,18 +258,13 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
       }
       if (!running || !g || e.metaKey || e.ctrlKey || e.altKey) return
       const name = e.key.toLowerCase()
-      const dir: Record<string, Direction | undefined> = {
-        arrowdown: 'down',
-        arrowleft: 'left',
-        arrowright: 'right',
-        arrowup: 'up',
-      }
-      const movement = dir[name]
-      if (movement || name === ' ') {
-        e.preventDefault()
-        if (!e.repeat) g.cue(movement ?? 'tap')
-      }
-      if (name === 'w' || name === 's') g.dynamics = clamp(g.dynamics + (name === 'w' ? 0.07 : -0.07))
+      manualKey(
+        e,
+        (dir) => g.cue(dir),
+        (step) => {
+          g.dynamics = clamp(g.dynamics + step)
+        },
+      )
       if (name === 'p' && !e.repeat) pause()
     }
     window.addEventListener('keydown', key)
@@ -277,34 +272,14 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
   })
   function draw(e: PointerEvent<HTMLDivElement>) {
     if (!g?.active || !e.isPrimary) return
-    const p = pointer.current
-    const point = { x: e.clientX / innerWidth, y: e.clientY / innerHeight }
-    const time = performance.now()
-    if (e.type === 'pointerdown') {
-      p.start = p.last = point
-      p.active = true
-      p.turned = false
-      p.detector.reset()
-      e.currentTarget.setPointerCapture(e.pointerId)
+    pointer.current.draw(e, place, (dir, delay) => g.cue(dir, delay))
+  }
+  function openTutorial(topic: Topic) {
+    if (usingCam) {
+      disable()
+      setStatus('Camera off')
     }
-    if (!p.active) return
-    place(point)
-    const beat = p.detector.push(point, time)
-    if (beat) {
-      g.cue(beat.direction, (time - beat.time) / 1000)
-      p.last = point
-      p.turned = true
-    }
-    if (e.type === 'pointerup' || e.type === 'pointercancel') {
-      p.active = false
-      place(null)
-      if (e.type === 'pointercancel') return
-      const dx = point.x - p.last.x,
-        dy = point.y - p.last.y
-      if (Math.hypot(dx, dy) > 0.04)
-        g.cue(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up')
-      else if (!p.turned) g.cue('tap')
-    }
+    setHelp(topic)
   }
   function setup() {
     generation.current++
@@ -315,6 +290,11 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
   }
   const nav = (
     <div className="room-controls">
+      {view === 'setup' && (
+        <button className="link setup-help" onClick={() => openTutorial(usingCam ? 'webcam' : 'manual')}>
+          <BookOpen size={16} /> Tutorial
+        </button>
+      )}
       <button
         className="icon"
         title={prefs.mute ? 'Unmute' : 'Mute'}
@@ -404,8 +384,10 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
               </div>
               <p className="instruction">
                 {usingCam
-                  ? 'Face the camera with both arms in view. Beat time with your right hand and raise your left for volume. Video stays on this device.'
-                  : 'Use the arrow keys, swipe across the stage or tap the arrows. Space marks a beat. W and S adjust dynamics.'}
+                  ? 'Keep both elbows in view. Your right hand (gold) gives beats. Lift your left hand (mint) for louder notes. Video stays on this device.'
+                  : status === 'Camera off'
+                    ? 'The tutorial stopped the camera. Choose Webcam to track your hands again or keep playing with manual controls.'
+                    : 'Use the arrow keys, swipe across the stage or tap the arrows. Space marks a beat. W and S adjust dynamics.'}
               </p>
               {message && (
                 <p className="problem" role="alert">
@@ -558,6 +540,7 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
                 min={0}
                 max={100}
                 value={g.dynamics * 100}
+                onPointerUp={(e) => e.currentTarget.blur()}
                 onChange={(e) => (g.dynamics = Number(e.target.value) / 100)}
               />
             </div>
@@ -595,7 +578,26 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
           </div>
         </div>
       )}
-      {view === 'end' && result && <Results {...{ result, session, recording, exit, change, setup }} />}
+      {help &&
+        createPortal(
+          <Modal modalClass="tutorial-dialog" label="Tutorial" close={() => setHelp(undefined)}>
+            <Suspense fallback={<p>Preparing the tutorial…</p>}>
+              <Tutorial
+                initial={help}
+                close={() => setHelp(undefined)}
+                muted={prefs.mute || !prefs.volume}
+                unmute={() => patch({ mute: false, volume: prefs.volume || 0.75 })}
+              />
+            </Suspense>
+          </Modal>,
+          document.body,
+        )}
+      {view === 'end' && result && (
+        <Results
+          explain={() => openTutorial('score')}
+          {...{ result, session, recording, exit, change, setup }}
+        />
+      )}
       {modal && (
         <Modal close={() => setModal(null)} label={modal === 'hall' ? 'Orchestra' : 'Settings'}>
           {modal === 'hall' ? (
