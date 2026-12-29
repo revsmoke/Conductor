@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Landmark,
   MousePointer2,
+  ShieldCheck,
   Pause,
   Play,
   RotateCcw,
@@ -27,10 +28,10 @@ import {
 } from './model'
 import { Halls, Modal, Preferences, Wand, type Patch } from './ui'
 import { Game, four, three, volumeGoal, arrows } from './engine'
-import { CameraConductor, type Direction, type Point, type TrackingFrame } from './vision'
+import { CameraConductor, prewarmCamera, type Direction, type Point, type TrackingFrame } from './vision'
 import { SwipeInput, manualKey } from './controls'
 import type { Topic } from './tutorial/Tutorial'
-import { createStage, type Stage } from './stage'
+import type { Stage } from './stage'
 import { Pattern, drawHand } from './Guide'
 import { Capture } from './capture'
 import Results from './Results'
@@ -58,6 +59,7 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
   const [challenge, setChallenge] = useState(false)
   const [speed, setSpeed] = useState(1)
   const [camera, setCamera] = useState<'off' | 'starting' | 'on'>('off')
+  const [manual, setManual] = useState(false)
   const [message, setMessage] = useState('')
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
@@ -71,6 +73,9 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
   const cam = useRef<CameraConductor | null>(null)
   const frame = useRef<TrackingFrame | null>(null)
   const dot = useRef<HTMLDivElement>(null)
+  const beatLine = useRef<HTMLDivElement>(null)
+  const drawPreview = useRef(true)
+  drawPreview.current = view === 'setup' || (view === 'playing' && prefs.cameraView)
   const game = useRef<Game | null>(null)
   const recorder = useRef<Capture | null>(null)
   const generation = useRef(0)
@@ -81,17 +86,31 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
   const tempo = Math.round((lesson?.bpm ?? piece.bpm) * speed)
   const usingCam = camera !== 'off'
   useEffect(() => {
-    const s = (stage.current = createStage(stageEl.current!, prefs.hall))
+    let cancelled = false
+    void import('./stage')
+      .then(({ createStage }) => {
+        if (cancelled || !stageEl.current) return
+        const s = (stage.current = createStage(stageEl.current, prefs.hall))
+        if (game.current?.active) s.setPlaying(true)
+      })
+      .catch(() => {
+        /* Keep the still hall if the renderer cannot load. */
+      })
     return () => {
-      s.dispose()
+      cancelled = true
+      stage.current?.dispose()
       stage.current = null
     }
   }, [prefs.hall])
+  useEffect(() => {
+    if (view === 'setup' && !usingCam && !manual && !help) return prewarmCamera()
+  }, [view, usingCam, manual, help])
   useEffect(
     () => () => {
       generation.current++
       cam.current?.stop()
       recorder.current?.stop()
+      recorder.current = null
       ensemble.stop()
     },
     [],
@@ -111,6 +130,7 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
   }
   async function enable() {
     if (usingCam) return
+    setManual(false)
     setCamera('starting')
     setMessage('')
     setStatus('Starting camera…')
@@ -118,14 +138,21 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
       if (cam.current !== device) return
       if (game.current?.active) pause()
       disable()
-      setMessage(reason + ' Manual controls are available.')
+      setManual(true)
+      setMessage(reason)
     }
+    const requested = performance.now()
+    let tracked = false
     let updated = 0
     const device = (cam.current = new CameraConductor({
       onFrame: (f) => {
         frame.current = f
+        if (!tracked && f.hand) {
+          tracked = true
+          performance.measure('podium.camera.first-hand', { start: requested })
+        }
         if (f.dynamics !== null && game.current) game.current.dynamics = f.dynamics
-        if (mirror.current) drawHand(mirror.current, f)
+        if (drawPreview.current && mirror.current) drawHand(mirror.current, f)
         if (game.current?.active && dot.current) place(f.hand)
         if (performance.now() - updated > 160) {
           updated = performance.now()
@@ -133,7 +160,10 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
             f.hold
               ? 'Fist · Hold'
               : f.hand
-                ? (f.source === 'palm' ? 'Hand' : 'Arm') + ' tracked · ' + Math.round(f.latency) + ' ms'
+                ? (f.source === 'arm' ? 'Arm' : f.other ? 'Both hands' : 'Hand') +
+                  ' tracked · ' +
+                  Math.round(f.latency) +
+                  ' ms processing'
                 : 'Raise your right hand',
           )
         }
@@ -143,7 +173,19 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
         if (!gameNow || !gameNow.active || frame.current?.hold) return
         if (frame.current?.dynamics == null && lesson?.id !== 'swell')
           gameNow.dynamics = 0.33 + strength * 0.64
-        gameNow.cue(dir, (performance.now() - time) / 1000)
+        const received = performance.now()
+        const before = gameNow.hits.length
+        gameNow.cue(dir, (received - time) / 1000)
+        if (gameNow.hits.length > before) {
+          performance.measure('podium.camera.turn-to-cue', { start: time, end: received })
+          if (gameNow.challenge) {
+            const beat = gameNow.beats.at(-1)!
+            performance.measure('podium.concert.turn-to-scheduled-beat', {
+              start: time,
+              end: Math.max(received, performance.now() + (beat.time - ensemble.now()) * 1000),
+            })
+          }
+        }
       },
       onError: failed,
     }))
@@ -179,11 +221,12 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
       if (!resume) {
         recorder.current?.stop()
         const tap = (recorder.current = new Capture())
-        await tap.connect(ensemble.output())
-        if (token !== generation.current) {
-          tap.stop()
-          return
-        }
+        // The count-in supplies several beats of lead time for the recorder.
+        // Neither the camera nor audio playback waits on worklet installation.
+        void tap.connect(ensemble.output()).then(() => {
+          if (recorder.current !== tap || !game.current) tap.stop()
+          else if (game.current?.active && !game.current.counting) tap.enable(true)
+        })
         game.current = new Game(ensemble, piece, lesson, challenge, speed, prefs.click, (i) => {
           stage.current?.beat(i % piece.meter === 0 ? 1 : 0.67, ensemble.levels())
         })
@@ -204,9 +247,9 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
   useEffect(() => {
     if (!running || !g) return
     let id = 0,
-      update = 0,
+      previous = '',
       recordingStarted = false
-    function loop(t: number) {
+    function loop() {
       if (!g?.active) return
       g.tick()
       if (!g.counting && !recordingStarted) {
@@ -231,9 +274,28 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
         disable()
         return
       }
-      if (t - update > 30) {
+      if (beatLine.current) beatLine.current.style.transform = 'scaleX(' + g.phase + ')'
+      // Continuous animation belongs on the compositor. React updates on
+      // changes to visible cue, score, expression or feedback only.
+      const now = ensemble.now()
+      const state = [
+        g.counting,
+        g.count,
+        g.current,
+        g.target,
+        g.points,
+        g.streak,
+        g.hits.length,
+        g.accuracy,
+        Math.round(g.dynamics * 100),
+        g.waiting,
+        g.feedback,
+        now < g.feedbackUntil,
+        now - (g.beats[g.current]?.time ?? 0) < 0.18,
+      ].join('|')
+      if (state !== previous) {
         refresh((x) => x + 1)
-        update = t
+        previous = state
       }
       id = requestAnimationFrame(loop)
     }
@@ -285,13 +347,14 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
     generation.current++
     ensemble.stop()
     game.current = null
+    if (!usingCam) setManual(false)
     recorder.current?.stop()
     setView('setup')
   }
   const nav = (
     <div className="room-controls">
       {view === 'setup' && (
-        <button className="link setup-help" onClick={() => openTutorial(usingCam ? 'webcam' : 'manual')}>
+        <button className="link setup-help" onClick={() => openTutorial(manual ? 'manual' : 'webcam')}>
           <BookOpen size={16} /> Tutorial
         </button>
       )}
@@ -370,30 +433,6 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
                   </p>
                 </>
               )}
-              <div className="setup-row">
-                <strong>Controls</strong>
-                <div className="switcher">
-                  <button className={usingCam ? 'on' : ''} onClick={enable}>
-                    <Camera size={16} /> Webcam
-                  </button>
-                  <button className={!usingCam ? 'on' : ''} onClick={disable}>
-                    <MousePointer2 size={15} />
-                    Manual
-                  </button>
-                </div>
-              </div>
-              <p className="instruction">
-                {usingCam
-                  ? 'Keep both elbows in view. Your right hand (gold) gives beats. Lift your left hand (mint) for louder notes. Video stays on this device.'
-                  : status === 'Camera off'
-                    ? 'The tutorial stopped the camera. Choose Webcam to track your hands again or keep playing with manual controls.'
-                    : 'Use the arrow keys, swipe across the stage or tap the arrows. Space marks a beat. W and S adjust dynamics.'}
-              </p>
-              {message && (
-                <p className="problem" role="alert">
-                  {message}
-                </p>
-              )}
               <label className="setup-row">
                 <strong>Tempo · {tempo} BPM</strong>
                 <select value={speed} onChange={(e) => setSpeed(+e.target.value)} aria-label="Starting tempo">
@@ -403,22 +442,106 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
                   <option value="1.15">115% · Fast</option>
                 </select>
               </label>
-              <button
-                className="primary begin"
-                disabled={busy || camera === 'starting'}
-                onClick={() => void begin()}
-              >
-                <Wand />
-                {busy
-                  ? 'Preparing…'
-                  : camera === 'starting'
-                    ? 'Connecting…'
-                    : lesson
-                      ? 'Start lesson'
-                      : challenge
-                        ? 'Start concert'
-                        : 'Begin practice'}
-              </button>
+              <div className={'input-choice' + (usingCam ? ' camera-active' : '')}>
+                {!usingCam && !manual ? (
+                  <>
+                    <h2>Conduct with your hands</h2>
+                    <p className="instruction">
+                      <span className="beat-color">Right hand</span> marks the beat.{' '}
+                      <span className="level-color">Left hand</span> shapes the volume.
+                    </p>
+                    <div className="input-actions">
+                      <button className="primary" onClick={enable}>
+                        <Camera size={19} />
+                        Enable webcam
+                      </button>
+                      <button
+                        className="secondary"
+                        title="Keyboard, mouse or touch"
+                        aria-label="Manual"
+                        onClick={() => setManual(true)}
+                      >
+                        <MousePointer2 size={16} />
+                        Manual
+                      </button>
+                    </div>
+                    <small>
+                      <ShieldCheck size={15} /> Video stays on your device. No microphone.
+                    </small>
+                    <button className="link input-demo" onClick={() => openTutorial('webcam')}>
+                      <BookOpen size={15} />
+                      See the gestures
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <div className="input-switch">
+                      <strong>
+                        {usingCam ? (
+                          <>
+                            <Camera size={18} /> Webcam
+                          </>
+                        ) : (
+                          <>
+                            <MousePointer2 size={16} /> Manual
+                          </>
+                        )}
+                      </strong>
+                      {usingCam ? (
+                        <button
+                          className="link"
+                          onClick={() => {
+                            disable()
+                            setManual(true)
+                          }}
+                        >
+                          {camera === 'starting' ? 'Cancel' : 'Switch to manual'}
+                        </button>
+                      ) : (
+                        <button className="link" onClick={enable}>
+                          <Camera size={16} />
+                          Enable webcam
+                        </button>
+                      )}
+                    </div>
+                    <p className="instruction">
+                      {usingCam ? (
+                        <>
+                          Hold your hands apart at chest height, palms forward. Cue with your{' '}
+                          <span className="beat-color">right hand</span>. Lift your{' '}
+                          <span className="level-color">left</span> to play louder.
+                        </>
+                      ) : (
+                        'Use the arrow keys, swipe across the stage or tap the arrows. Space marks a beat. W and S adjust dynamics.'
+                      )}
+                    </p>
+                    {message && (
+                      <p className="problem" role="alert">
+                        {message}
+                      </p>
+                    )}
+                    <button
+                      className="primary begin"
+                      disabled={busy || camera === 'starting'}
+                      onClick={() => void begin()}
+                    >
+                      <Wand />
+                      {busy
+                        ? 'Preparing…'
+                        : camera === 'starting'
+                          ? 'Connecting…'
+                          : lesson
+                            ? 'Start lesson'
+                            : challenge
+                              ? 'Start concert'
+                              : 'Begin practice'}
+                    </button>
+                  </>
+                )}
+                {!manual && !usingCam && status === 'Camera off' && (
+                  <small>Camera off. Enable it to resume tracking.</small>
+                )}
+              </div>
             </section>
             <section className="demo">
               <Pattern pattern={pattern} speed={tempo} />
@@ -520,7 +643,7 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
               })}
             </div>
             <div className="beat-line">
-              <div style={{ transform: 'scaleX(' + g.phase + ')' }} />
+              <div ref={beatLine} />
             </div>
             <small>
               Bar {Math.max(1, Math.floor(g.current / g.meter) + 1)} of {Math.ceil(g.length / g.meter)} ·{' '}

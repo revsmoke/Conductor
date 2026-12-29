@@ -574,6 +574,7 @@ p.problem {
 }
 @media (max-width: 740px) {
   .setup-layout {
+    clear: both;
     display: flex;
     flex-direction: column;
     gap: 15px;
@@ -840,5 +841,122 @@ p.problem {
   .setup:has(.camera-box.shown) .setup-help {
     width: 100%;
     justify-content: flex-start;
+  }
+}
+
+.stage {
+  background: url('/stage/house.webp') center / cover no-repeat;
+}
+.input-choice {
+  margin-top: 8px;
+  padding: 20px 23px;
+  border: 1px solid #f2c17b45;
+  border-radius: 22px;
+  background: linear-gradient(115deg, #28221df7, #17171bed);
+}
+.input-choice h2 {
+  font-size: 31px;
+  line-height: 1.08;
+  margin: 0 0 8px;
+}
+.input-choice small,
+.input-actions,
+.input-switch,
+.input-switch strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.input-switch {
+  justify-content: space-between;
+  margin-bottom: 10px;
+  gap: 6px;
+}
+.input-switch strong {
+  font-size: 16px;
+}
+.input-choice small {
+  color: #c5c1ba;
+  font-size: 12px;
+  margin-top: 14px;
+}
+.input-choice small svg {
+  flex-shrink: 0;
+}
+.input-actions {
+  margin-top: 17px;
+  gap: 12px;
+}
+.input-actions button {
+  padding-inline: 18px;
+  font-size: 15px;
+}
+.input-actions .primary {
+  flex: 1;
+}
+.input-actions .secondary {
+  flex: 0.53;
+}
+.input-choice .begin {
+  width: 100%;
+  margin-top: 17px;
+}
+.input-demo {
+  font-size: 13px;
+  margin-top: 14px;
+}
+.beat-color {
+  color: var(--gold);
+}
+.level-color {
+  color: #96dfca;
+}
+.camera-box span {
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 741px) {
+  .setup .camera-box {
+    width: min(26vw, 330px, 42vh);
+    right: max(5vw, var(--edge));
+    position: absolute;
+  }
+  .setup:has(.camera-box.shown) .demo {
+    justify-self: end;
+    margin-top: min(25vw, 320px);
+  }
+}
+@media (max-width: 960px) {
+  .input-choice {
+    padding: 17px;
+  }
+  .input-actions button {
+    padding-inline: 12px;
+    gap: 6px;
+    white-space: nowrap;
+    font-size: 14px;
+  }
+  .input-choice h2 {
+    font-size: 27px;
+  }
+}
+@media (max-width: 390px) {
+  .input-choice {
+    padding: 15px 12px;
+  }
+  .input-actions {
+    gap: 6px;
+  }
+  .input-actions button {
+    padding-inline: 9px;
+    font-size: 13px;
+  }
+  .input-actions .secondary svg {
+    display: none;
+  }
+  .input-choice .begin {
+    min-width: 0;
+  }
+  .input-switch {
+    flex-wrap: wrap;
   }
 }

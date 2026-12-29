@@ -20,6 +20,7 @@ try {
   await click('Stop')
   await click('Start conducting')
   await click('Concert mode')
+  await click('Manual')
   await click('Start concert')
   await page.waitForSelector('.countdown', { state: 'visible' })
   await page.waitForFunction(() => !document.querySelector('.countdown'))
@@ -35,6 +36,7 @@ try {
   await click('Exit')
   await click('Academy')
   await click('Find the pulse')
+  await click('Manual')
   await page.getByText('Start lesson').waitFor()
   for (const speed of ['0.65', '0.85', '1', '1.15']) {
     await page.selectOption('select', speed)

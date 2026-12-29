@@ -17,6 +17,7 @@ export interface Detection {
   time: number
   hands: Hand[]
   arm: Point[]
+  armTime?: number
 }
 export interface TrackingFrame {
   hand: Point | null
@@ -31,6 +32,8 @@ export interface TrackingFrame {
 
 type Sample = Point & { time: number }
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
+// Preserve the 30 fps response when a camera drops frames or samples faster.
+const smoothing = (weight: number, ms: number) => 1 - (1 - weight) ** (Math.max(ms, 0) * 0.03)
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const blend = (a: Point, b: Point, k: number) => ({
   x: a.x + k * (b.x - a.x),
@@ -71,10 +74,14 @@ export class StrokeDetector {
     const step = distance(prev, current)
     const speed = (step * 1000) / dt
     const dot = (current.x - prev.x) * dx + (current.y - prev.y) * dy
-    const corner = step > 0.012 && dot < length * step * 0.36
+    // Near the apex, a slowing palm can give a clear reversal in a small
+    // distance. Require a much stronger angle for this shorter motion.
+    const corner =
+      (step > 0.012 && dot < length * step * 0.36) ||
+      (this.slowing && step > 0.006 && dot < -0.5 * length * step)
     // One slow frame may simply be a duplicate camera exposure. A sharp
     // turn is conclusive immediately, a stop must persist across two samples.
-    const slow = speed < Math.min(0.22, Math.max(0.11, this.peak * 0.24))
+    const slow = speed < Math.min(0.29, Math.max(0.11, this.peak * 0.3))
     const stopped = slow && this.slowing
     this.slowing = slow
     if (length > 0.066 && this.peak > 0.24 && (corner || stopped)) {
@@ -112,8 +119,9 @@ export class GestureTracker {
   private lastClosed = -Infinity
   private lastSeen = -Infinity
   private held = false
+  private otherSeen = -Infinity
 
-  read({ hands, time, arm }: Detection, now: number) {
+  read({ hands, time, arm, armTime = time }: Detection, now: number) {
     const wrist = arm[2]
     const recent = time - this.lastSeen < 300 ? this.previous : null
     // Prefer the right palm when both hands are visible. Wrist location
@@ -130,17 +138,26 @@ export class GestureTracker {
       support = lead
       lead = undefined
     }
-    const source = lead ? 'palm' : wrist ? 'arm' : null
-    const point = lead ? palm(lead) : wrist || null
+    // A cached wrist helps disambiguate palms. It must never count as a
+    // second exposure or move the motion clock back after a palm disappears.
+    const available = wrist && (armTime > this.lastSeen || this.source === 'arm')
+    const source = lead ? 'palm' : available ? 'arm' : null
+    const point = lead ? palm(lead) : available ? wrist : null
+    const observed = source === 'arm' ? armTime : time
+    const fresh = observed > this.lastSeen
     if (source !== this.source || !recent) this.detector.reset()
     const hand =
       point && recent && this.source === source
-        ? blend(recent, point, distance(recent, point) > 0.025 ? 0.86 : 0.58)
+        ? blend(
+            recent,
+            point,
+            smoothing(distance(recent, point) > 0.025 ? 0.86 : 0.58, observed - this.lastSeen),
+          )
         : point
     this.source = source
-    if (hand) {
+    if (hand && fresh) {
       this.previous = hand
-      this.lastSeen = time
+      this.lastSeen = observed
     }
 
     if (lead && lead.fist > 0.53) {
@@ -154,12 +171,14 @@ export class GestureTracker {
     const other = support ? palm(support) : null
     if (other) {
       const target = clamp((0.85 - other.y) / 0.68)
-      this.dynamics = this.dynamics === null ? target : 0.7 * this.dynamics + 0.3 * target
+      const weight = smoothing(0.3, time - this.otherSeen)
+      this.dynamics = this.dynamics === null ? target : this.dynamics + weight * (target - this.dynamics)
+      this.otherSeen = time
     } else this.dynamics = null
 
     let beat: Beat | null = null
     if (this.closedSince !== null || !hand) this.detector.reset()
-    else beat = this.detector.push(hand, time)
+    else if (fresh) beat = this.detector.push(hand, observed)
     const frame: TrackingFrame = {
       hand,
       other,
@@ -168,7 +187,7 @@ export class GestureTracker {
       dynamics: this.dynamics,
       landmarks: lead?.points || [],
       arm,
-      latency: Math.max(0, Math.round(now - time)),
+      latency: Math.max(0, Math.round(now - observed)),
     }
     return { frame, beat }
   }

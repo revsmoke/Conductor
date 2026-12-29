@@ -137,6 +137,7 @@ try {
   assert.equal(await page.locator('.learn-check').count(), 5)
   await click('Start first lesson')
   await heading('Find the pulse')
+  await click('Manual')
   await page.locator('.setup-help').click()
   await heading('Trace the beat pattern')
   await page.keyboard.press('Escape')

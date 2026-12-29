@@ -146,3 +146,32 @@ test('only API requests reach the coach and an API failure cannot leak exception
   assert.equal(error.status, 500)
   assert.ok(!error.body.includes(privateValue))
 })
+
+test('precompressed assets serve Brotli, fall back to gzip, and never expose sidecar paths', async (t) => {
+  const { compress } = await import('./tools/compress.mjs')
+  const { brotliDecompressSync } = await import('node:zlib')
+  const root = join(scratch, 'dist')
+  await compress(root)
+  const host = await createApp(() => {}, root)
+  host.listen(0, '127.0.0.1')
+  await once(host, 'listening')
+  t.after(() => host.close())
+  const old = port
+  port = host.address().port
+  try {
+    const path = '/assets/app-abc12345.js'
+    const r = await read(path, 'GET', { 'Accept-Encoding': 'gzip, br' })
+    assert.equal(r.headers['content-encoding'], 'br')
+    assert.equal(r.headers['content-type'], 'text/javascript; charset=utf-8')
+    assert.equal(brotliDecompressSync(r.body).toString(), js)
+    assert.equal(Number(r.headers['content-length']), r.body.length)
+    assert.equal((await read(path + '.br')).status, 404)
+    assert.equal(
+      (await read(path, 'GET', { 'Accept-Encoding': 'br;q=0, gzip' })).headers['content-encoding'],
+      'gzip',
+    )
+    assert.equal((await read(path)).body.toString(), js)
+  } finally {
+    port = old
+  }
+})

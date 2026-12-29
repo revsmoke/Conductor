@@ -1,5 +1,5 @@
 export { Orchestra } from './engine'
 export { exportMidi } from './midi'
 export { pieces } from './scores'
-export { sections } from './types'
+export { sections, concertLead } from './types'
 export type { Piece, TakeBeat, Note, Mix, Section, Instrument } from './types'

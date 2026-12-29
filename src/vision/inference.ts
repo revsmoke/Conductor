@@ -8,18 +8,48 @@ const mirror = ({ x, y }: Point): Point => ({
   y: Math.min(1, Math.max(0, y)),
 })
 
-export async function loadInference() {
-  // MediaPipe consumes and clears the global factory on every task creation.
-  // Import the ES module once and reuse the same pinned binary for both tasks.
-  const { default: ModuleFactory } = await import(/* @vite-ignore */ loaderPath)
-  const fileset = { wasmLoaderPath: '', wasmBinaryPath }
-  const baseOptions = (name: string) => ({
-    delegate: 'CPU' as const,
-    modelAssetPath: `${import.meta.env.BASE_URL}vision/${name}.task`,
-  })
+type Image = ImageBitmap | HTMLVideoElement | VideoFrame
+const asset = (path: string) => new URL(path, self.location.origin).href
+const fileset = { wasmLoaderPath: '', wasmBinaryPath: asset(wasmBinaryPath) }
+
+async function model(name: string) {
+  // Download the model concurrently with WASM initialization. The two tasks
+  // share the pinned binary and consume the factory once per instantiation.
+  const [{ default: ModuleFactory }, response] = await Promise.all([
+    import(/* @vite-ignore */ asset(loaderPath)),
+    fetch(asset(`${import.meta.env.BASE_URL}vision/${name}.task`)),
+  ])
+  if (!response.ok) throw new Error('Failed to load vision model')
+  const modelAssetBuffer = response.body?.getReader() ?? new Uint8Array(await response.arrayBuffer())
   Object.assign(globalThis, { ModuleFactory })
+  return { delegate: 'CPU' as const, modelAssetBuffer }
+}
+
+export async function loadArm() {
+  const pose = await PoseLandmarker.createFromOptions(fileset, {
+    baseOptions: await model('pose_landmarker_lite'),
+    runningMode: 'VIDEO',
+    numPoses: 1,
+    outputSegmentationMasks: false,
+  })
+  return {
+    detect(image: Image, time: number) {
+      const body = pose.detectForVideo(image, time)
+      try {
+        const points = body.landmarks[0]
+        const right = points ? [points[12], points[14], points[16]] : []
+        return right.every((p) => p.visibility > 0.5) ? right.map(mirror) : []
+      } finally {
+        body.close()
+      }
+    },
+    close: () => pose.close(),
+  }
+}
+
+export async function loadInference() {
   const gesture = await GestureRecognizer.createFromOptions(fileset, {
-    baseOptions: baseOptions('gesture_recognizer'),
+    baseOptions: await model('gesture_recognizer'),
     runningMode: 'VIDEO',
     numHands: 2,
     minHandDetectionConfidence: 0.46,
@@ -27,28 +57,37 @@ export async function loadInference() {
     minTrackingConfidence: 0.46,
   })
 
-  let pose: PoseLandmarker | undefined
+  let pose: Awaited<ReturnType<typeof loadArm>> | undefined
   let closed = false
   let arm: Point[] = []
   let lastPose = -Infinity
-  // Gesture recognition can start immediately while the arm model loads.
-  Object.assign(globalThis, { ModuleFactory })
-  void PoseLandmarker.createFromOptions(fileset, {
-    baseOptions: baseOptions('pose_landmarker_lite'),
-    runningMode: 'VIDEO',
-    numPoses: 1,
-    outputSegmentationMasks: false,
-  })
-    .then((task) => {
-      if (closed) task.close()
-      else pose = task
-    })
-    .catch(() => {
-      /* Hands alone are sufficient for conducting. */
-    })
-
+  let loading = false
+  // Fallback path where camera frames cannot be shared across workers.
+  function updateArm(image: Image, time: number, interval = 100) {
+    if (!loading) {
+      loading = true
+      void loadArm()
+        .then((task) => {
+          if (closed) task.close()
+          else pose = task
+        })
+        .catch(() => {
+          /* Hands alone are sufficient for conducting. */
+        })
+    }
+    if (pose && time - lastPose > interval) {
+      try {
+        arm = pose.detect(image, time)
+        lastPose = time
+      } catch {
+        pose.close()
+        pose = undefined
+        arm = []
+      }
+    }
+  }
   return {
-    detect(image: ImageBitmap | HTMLVideoElement, time: number): Detection {
+    detect(image: Image, time: number, parallel = false): Detection {
       const result = gesture.recognizeForVideo(image, time)
       const hands = result.landmarks.map((points, i) => {
         const label = result.handedness[i]?.[0]
@@ -59,23 +98,10 @@ export async function loadInference() {
           fist: gesture?.categoryName === 'Closed_Fist' ? gesture.score : 0,
         }
       })
-      // Sample the upper arm less often unless the hand detector loses a palm.
-      if (pose && time - lastPose > (hands.length ? 135 : 35)) {
-        try {
-          const body = pose.detectForVideo(image, time)
-          const points = body.landmarks[0]
-          const right = points ? [points[12], points[14], points[16]] : []
-          arm = right.every((p) => p.visibility > 0.5) ? right.map(mirror) : []
-          body.close()
-          lastPose = time
-        } catch {
-          pose.close()
-          pose = undefined
-          arm = []
-        }
-      }
-      return { time, hands, arm }
+      if (!parallel && !hands.length) updateArm(image, time, 25)
+      return { time, hands, arm, armTime: lastPose }
     },
+    updateArm,
     close() {
       closed = true
       gesture.close()

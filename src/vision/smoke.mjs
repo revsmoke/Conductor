@@ -41,7 +41,7 @@ try {
     channel: existsSync(chromium.executablePath()) ? undefined : 'chrome',
     args: ['--enable-unsafe-swiftshader'],
   })
-  for (const mode of ['worker', 'fallback']) {
+  for (const mode of ['worker', 'bitmap', 'fallback']) {
     const page = await browser.newPage()
     let workers = 0
     page.on('worker', () => workers++)
@@ -49,7 +49,8 @@ try {
     const result = await page.evaluate(
       async ({ mode, fixtures }) => {
         if (mode === 'fallback') window.Worker = undefined
-        const { CameraConductor } = await import('/camera.js')
+        if (mode === 'bitmap') window.MediaStreamTrackProcessor = undefined
+        const { CameraConductor, prewarmCamera } = await import('/camera.js')
         const video = document.querySelector('video')
         const canvas = document.createElement('canvas')
         const ctx = canvas.getContext('2d')
@@ -63,10 +64,11 @@ try {
             return img
           }),
         )
-        const results = { palms: 0, fists: 0, arms: 0, beats: [], errors: [], ms: [] }
+        const results = { palms: 0, pairs: 0, fists: 0, arms: 0, beats: [], errors: [], ms: [] }
         const camera = new CameraConductor({
           onFrame(frame) {
             if (frame.landmarks.length) results.palms++
+            if (frame.other && frame.dynamics !== null) results.pairs++
             if (frame.hold) results.fists++
             if (frame.arm.length && frame.source === 'arm') results.arms++
             results.ms.push(frame.latency)
@@ -96,7 +98,14 @@ try {
         results.lateStreamStopped = !late.active
 
         const feed = canvas.captureStream(30)
-        navigator.mediaDevices.getUserMedia = async () => feed
+        let requests = 0
+        navigator.mediaDevices.getUserMedia = async () => {
+          requests++
+          return feed
+        }
+        const release = prewarmCamera()
+        await new Promise((resolve) => setTimeout(resolve, 80))
+        results.prewarmPrivate = requests === 0
         let start = Infinity
         function draw() {
           const elapsed = Math.max(0, performance.now() - start)
@@ -106,13 +115,23 @@ try {
           const motion = img === thumb ? -Math.cos((elapsed * Math.PI) / 520) * 97 : 0
           ctx.fillStyle = 'gray'
           ctx.fillRect(0, 0, 640, 480)
-          ctx.drawImage(img, (640 - w) / 2, (480 - h) / 2 + motion, w, h)
+          if (elapsed > 5800) {
+            const width = (thumb.width * 235) / thumb.height
+            ctx.drawImage(thumb, 160 - width / 2, 125, width, 235)
+            ctx.save()
+            ctx.translate(640, 0)
+            ctx.scale(-1, 1)
+            ctx.drawImage(thumb, 160 - width / 2, 200, width, 235)
+            ctx.restore()
+          } else ctx.drawImage(img, (640 - w) / 2, (480 - h) / 2 + motion, w, h)
           requestAnimationFrame(draw)
         }
         draw()
-        await camera.start(video)
+        const starting = camera.start(video)
+        release()
+        await starting
         start = performance.now()
-        await new Promise((resolve) => setTimeout(resolve, 5900))
+        await new Promise((resolve) => setTimeout(resolve, 7000))
         camera.stop()
         results.stopped = !feed.active && video.srcObject === null
         return results
@@ -127,10 +146,16 @@ try {
       frames: ms.length,
       medianMs: ms.sort((a, b) => a - b)[Math.floor(ms.length / 2)],
     })
-    assert.equal(workers, mode === 'worker' ? 1 : 0)
-    assert.ok(result.denied && result.cancelled && result.lateStreamStopped && result.stopped)
+    assert.equal(workers, mode === 'worker' ? 2 : mode === 'bitmap' ? 1 : 0)
+    assert.ok(
+      result.prewarmPrivate &&
+        result.denied &&
+        result.cancelled &&
+        result.lateStreamStopped &&
+        result.stopped,
+    )
     assert.deepEqual(result.errors, [])
-    assert.ok(result.fists && result.arms && result.palms)
+    assert.ok(result.pairs && result.fists && result.arms && result.palms)
     assert.ok(result.beats.length >= 4 && result.beats.includes('up') && result.beats.includes('down'))
   }
 } finally {

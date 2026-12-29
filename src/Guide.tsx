@@ -11,6 +11,8 @@ export function Pattern({ pattern, game, speed }: { pattern: Direction[]; game?:
   useEffect(() => {
     let raf = 0
     const elements = Array.from(group.current!.querySelectorAll('path'))
+    let previousPath = -1,
+      previousRing = -1
     const start = performance.now()
     function frame() {
       const progress = ((performance.now() - start) * speed) / 60000
@@ -25,9 +27,15 @@ export function Pattern({ pattern, game, speed }: { pattern: Direction[]; game?:
       const ring = Math.max(0, 1 - 5 * Math.min(pos, 1 - pos))
       dot.current?.setAttribute('cx', String(point.x))
       dot.current?.setAttribute('cy', String(point.y))
-      dot.current?.setAttribute('r', String(5 + 11 * ring))
-      dot.current?.setAttribute('fill-opacity', String(1 - ring))
-      elements.forEach((el, i) => el.setAttribute('opacity', path === i ? '1' : '.35'))
+      if (ring !== previousRing) {
+        dot.current?.setAttribute('r', String(5 + 11 * ring))
+        dot.current?.setAttribute('fill-opacity', String(1 - ring))
+        previousRing = ring
+      }
+      if (path !== previousPath) {
+        elements.forEach((el, i) => el.setAttribute('opacity', path === i ? '1' : '.35'))
+        previousPath = path
+      }
       raf = requestAnimationFrame(frame)
     }
     frame()

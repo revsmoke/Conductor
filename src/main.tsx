@@ -42,10 +42,11 @@ import {
   type Session,
   type Settings as Prefs,
 } from './model'
+import Performance from './Performance'
+import { prepareCapture } from './capture'
 import { Difficulty, Halls, Meta, Modal, Preferences, Preview, Wand } from './ui'
 import './style.css'
 const Tutorial = lazy(() => import('./tutorial/Tutorial'))
-const Performance = lazy(() => import('./Performance'))
 
 const tabs = ['Podium', 'Repertoire', 'Academy', 'Tutorial', 'Progress'] as const
 type Tab = (typeof tabs)[number]
@@ -74,7 +75,6 @@ function App() {
     save('settings', prefs)
   }, [prefs])
   useEffect(() => {
-    void ensemble.preload()
     const hash = () => {
       setPage(currentTab())
       setSession(null)
@@ -99,6 +99,13 @@ function App() {
   }
   function launch(next: Session) {
     close()
+    // Warm the instrument and recorder on a player action. Browsing the
+    // catalogue should not pay for an orchestra, the camera or an audio device.
+    void ensemble.preload()
+    void ensemble
+      .start()
+      .then(() => prepareCapture(ensemble.output().context))
+      .catch(() => {})
     setSession(next)
     window.scrollTo(0, 0)
   }
@@ -161,7 +168,12 @@ function App() {
     return (
       <article className="score-card" key={p.id}>
         <button className="cover" onClick={() => open(p)} aria-label={'Open ' + p.title}>
-          <img src={art(p)} alt="" />
+          <img
+            src={p.id === featured.id ? art(p) : '/art/' + p.id + '-card.webp'}
+            decoding="async"
+            fetchPriority="low"
+            alt=""
+          />
           <span className="cover-shade" />
           <Difficulty piece={p} />
           <span className="card-title">{p.title}</span>
@@ -193,16 +205,7 @@ function App() {
   const passed = (id: string) => history.some((t) => t.lesson === id && t.accuracy >= 65)
   if (session)
     return (
-      <Suspense
-        fallback={
-          <div className="loading">
-            <img src="/baton.svg" width={55} alt="" />
-            Preparing the hall…
-          </div>
-        }
-      >
-        <Performance {...{ session, prefs, patch, complete }} exit={() => setSession(null)} change={launch} />
-      </Suspense>
+      <Performance {...{ session, prefs, patch, complete }} exit={() => setSession(null)} change={launch} />
     )
 
   return (

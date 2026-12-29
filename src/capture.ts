@@ -1,4 +1,16 @@
-let installed: Promise<void> | undefined
+const installed = new WeakMap<BaseAudioContext, Promise<void>>()
+export function prepareCapture(ctx: BaseAudioContext) {
+  if (!ctx.audioWorklet) return
+  let ready = installed.get(ctx)
+  if (!ready) {
+    ready = ctx.audioWorklet.addModule('/audio/capture.js').catch((error) => {
+      installed.delete(ctx)
+      throw error
+    })
+    installed.set(ctx, ready)
+  }
+  return ready
+}
 export class Capture {
   private blocks: Float32Array[] = []
   private node?: AudioWorkletNode
@@ -7,8 +19,7 @@ export class Capture {
     const ctx = source.context
     if (!ctx.audioWorklet) return
     try {
-      installed ??= ctx.audioWorklet.addModule('/audio/capture.js')
-      await installed
+      await prepareCapture(ctx)
       this.node = new AudioWorkletNode(ctx, 'orchestra-tap')
       this.node.port.onmessage = (event) => {
         // Bound memory use if the player leaves a concert waiting for a cue.
@@ -17,7 +28,7 @@ export class Capture {
       this.source = source
       source.connect(this.node).connect(ctx.destination)
     } catch {
-      installed = undefined
+      this.stop()
     }
   }
   enable(enabled: boolean) {

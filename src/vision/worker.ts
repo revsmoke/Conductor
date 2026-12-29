@@ -6,9 +6,13 @@ function failed(error: unknown) {
 
 void loadInference()
   .then((engine) => {
-    self.onmessage = ({ data }: MessageEvent<{ frame: ImageBitmap; time: number }>) => {
+    self.onmessage = ({
+      data,
+    }: MessageEvent<{ frame: ImageBitmap | VideoFrame; time: number; parallel?: boolean }>) => {
       try {
-        self.postMessage(engine.detect(data.frame, data.time))
+        const result = engine.detect(data.frame, data.time, data.parallel)
+        self.postMessage(result)
+        if (!data.parallel && result.hands.length) engine.updateArm(data.frame, data.time)
       } catch (error) {
         failed(error)
       } finally {

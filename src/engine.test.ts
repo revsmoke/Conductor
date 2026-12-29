@@ -211,3 +211,15 @@ test('the dynamics lesson rewards following the volume target', () => {
   assert.equal(play(true), 100)
   assert.ok(play(false) < 75)
 })
+
+test('concert scheduling keeps a short safety lead without anticipating the downbeat', () => {
+  const { first, cue, tick, sounds, game } = make({ challenge: true })
+  tick(first - 0.03)
+  cue(first - 0.02, 'down')
+  assert.equal(sounds[0].at, first)
+  tick(first + 0.1)
+  cue(first + 0.5, 'left')
+  const lead = sounds[1].at - first - 0.5
+  assert.ok(lead > 0 && lead <= 0.0061)
+  assert.equal(game.hits.length, 2)
+})

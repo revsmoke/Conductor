@@ -10,7 +10,7 @@ const instruments = Object.keys(anchors) as Instrument[]
 let pendingBank: Promise<Bank | undefined> | undefined
 function loadBank() {
   return (pendingBank ??= (async () => {
-    const response = await fetch('/audio/desks.flac')
+    const response = await fetch('/audio/desks.flac', { priority: 'high' })
     if (!response.ok) throw Error('Instrument bank unavailable')
     const data = await response.arrayBuffer()
     const decoder = new OfflineAudioContext(1, 1, 24000)
@@ -45,11 +45,17 @@ function hall(ctx: AudioContext) {
   for (let channel = 0; channel < 2; ++channel) {
     const a = ir.getChannelData(channel)
     let diffuse = 0
-    for (let i = Math.round(0.026 * rate); i < a.length; i++) {
-      const t = i / rate
+    const first = Math.round(0.026 * rate)
+    const fall = Math.exp(-2.94 / rate),
+      tail = Math.exp(-5.1 / rate)
+    let body = fall ** first,
+      air = 0.2 * tail ** first
+    for (let i = first; i < a.length; i++) {
       const noise = Math.random() * 2 - 1
       diffuse = 0.74 * diffuse + 0.26 * noise
-      a[i] = diffuse * Math.exp(-t * 2.94) + 0.2 * noise * Math.exp(-t * 5.1)
+      a[i] = diffuse * body + noise * air
+      body *= fall
+      air *= tail
     }
     for (const [i, seconds] of [0.017, 0.029, 0.037, 0.054, 0.083].entries()) {
       a[Math.round((seconds + 0.0017 * channel) * rate)] += ((i % 2 ? -1 : 1) * 3.8) / (1 + i)
@@ -162,7 +168,8 @@ export class Orchestra {
     for (const [key, bus] of this.buses) {
       bus.analyser.getFloatTimeDomainData(bus.samples)
       let power = 0
-      for (const v of bus.samples) power += v * v
+      const a = bus.samples
+      for (let i = 0; i < a.length; ++i) power += a[i] * a[i]
       const rms = Math.sqrt(power / bus.samples.length)
       const level = Math.min(1, rms * (key === 'strings' ? 8 : 14))
       bus.level += (level - bus.level) * (level > bus.level ? 0.79 : 0.17)
@@ -175,21 +182,33 @@ export class Orchestra {
     if (!this.ctx || !(bpm > 0)) return
     const beatLength = 60 / bpm
     const start = Math.max(when, this.now())
+    // Keep one player right on the cue. The other desks retain their
+    // slight natural spread, as do notes between beats.
+    let lead = true
     for (const note of piece.notes[index] ?? []) {
       const at = start + note.offset * beatLength
       const value = velocity(note, dynamics)
-      this.play(note.instrument, note.pitch, value, at, note.duration * beatLength)
+      const onCue = lead && note.offset === 0
+      this.play(note.instrument, note.pitch, value, at, note.duration * beatLength, onCue)
+      if (onCue) lead = false
     }
   }
 
-  private play(instrument: Instrument, pitch: number, value: number, when: number, length: number) {
+  private play(
+    instrument: Instrument,
+    pitch: number,
+    value: number,
+    when: number,
+    length: number,
+    lead: boolean,
+  ) {
     const ctx = this.ctx!
     const { attack, gain } = desks[instrument]
     const hit = instrument === 'pizz' || instrument === 'timpani' || instrument === 'cymbal'
     const amp = gain * (value / 127) ** 1.12
     const envelope = ctx.createGain()
     envelope.connect(this.panners.get(instrument)!)
-    const start = when + Math.random() * (hit ? 0.004 : 0.009)
+    const start = when + Math.random() * (lead ? 0.001 : hit ? 0.004 : 0.009)
     const onset = Math.min(
       attack * (1.97 - (0.89 * value) / 127) * (0.9 + 0.2 * Math.random()),
       length * 0.43,

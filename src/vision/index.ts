@@ -1,3 +1,4 @@
+import CameraWorker from './worker.ts?worker&inline'
 import { GestureTracker, type Detection, type Direction, type TrackingFrame } from './motion'
 export type { Direction, Point, TrackingFrame } from './motion'
 
@@ -9,6 +10,69 @@ export interface CameraOptions {
 
 type Inference = Awaited<ReturnType<typeof import('./inference').loadInference>>
 type WorkerReply = Detection | { ready: true } | { error: string }
+
+type Thread = { worker: Worker; ready: Promise<boolean>; close(): void }
+let waiting: Thread | undefined
+
+function openThread(): Thread | undefined {
+  if (
+    typeof Worker === 'undefined' ||
+    typeof OffscreenCanvas === 'undefined' ||
+    typeof createImageBitmap === 'undefined'
+  )
+    return
+  try {
+    const worker = new CameraWorker()
+    let finish: (ok: boolean) => void
+    const ready = new Promise<boolean>((resolve) => {
+      finish = resolve
+    })
+    const timer = window.setTimeout(() => close(), 30000)
+    function close() {
+      clearTimeout(timer)
+      worker.terminate()
+      finish(false)
+    }
+    worker.onerror = worker.onmessageerror = close
+    worker.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
+      if ('ready' in data) {
+        clearTimeout(timer)
+        finish(true)
+      } else close()
+    }
+    return { worker, ready, close }
+  } catch {
+    // Some embedded browsers disable module workers.
+    return
+  }
+}
+
+// Setup can load the local hand model while the player chooses controls.
+// The worker never sees camera frames until the player separately grants access.
+export function prewarmCamera(): () => void {
+  const connection = (
+    navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }
+  ).connection
+  if (
+    !window.isSecureContext ||
+    !navigator.mediaDevices?.getUserMedia ||
+    document.hidden ||
+    waiting ||
+    connection?.saveData ||
+    /2g/.test(connection?.effectiveType ?? '')
+  )
+    return () => {}
+  const candidate = (waiting = openThread())
+  const release = () => {
+    if (candidate && waiting === candidate) {
+      waiting = undefined
+      candidate.close()
+    }
+    clearTimeout(timer)
+  }
+  const timer = window.setTimeout(release, 30000)
+  return release
+}
 
 function cameraMessage(error: unknown) {
   if (error instanceof DOMException) {
@@ -47,7 +111,33 @@ export class CameraConductor {
     const session = (this.active = new AbortController())
     const signal = session.signal
     const tracker = new GestureTracker()
+    let thread = waiting
+    waiting = undefined
     let worker: Worker | undefined
+    let reader: ReadableStreamDefaultReader<VideoFrame> | undefined
+    let armWorker: Worker | undefined
+    let armBusy = true,
+      missing = false
+    let lastPose = -Infinity
+    let arm: Pick<Detection, 'arm' | 'time'> = { arm: [], time: -Infinity }
+    function releaseArm() {
+      armWorker?.terminate()
+      armWorker = undefined
+      armBusy = true
+    }
+    function prepareArm() {
+      try {
+        const aux = (armWorker = new Worker(new URL('./arm.ts', import.meta.url), { type: 'module' }))
+        aux.onerror = aux.onmessageerror = releaseArm
+        aux.onmessage = ({ data }) => {
+          if ('error' in data) return releaseArm()
+          if ('arm' in data) arm = data
+          armBusy = false
+        }
+      } catch {
+        releaseArm()
+      }
+    }
     let engine: Inference | undefined
     let stream: MediaStream | undefined
     let raf = 0
@@ -67,7 +157,9 @@ export class CameraConductor {
         () => {
           cancelAnimationFrame(raf)
           clearTimeout(timer)
-          worker?.terminate()
+          releaseArm()
+          void reader?.cancel().catch(() => {})
+          thread?.close()
           engine?.close()
           stream?.getTracks().forEach((track) => track.stop())
           if (stream && video.srcObject === stream) video.srcObject = null
@@ -80,6 +172,11 @@ export class CameraConductor {
       if (signal.aborted) return
       clearTimeout(timer)
       busy = false
+      missing = !result.hands.length
+      if (armWorker && result.time - arm.time <= 190 && result.time >= arm.time) {
+        result.arm = arm.arm
+        result.armTime = arm.time
+      }
       const { frame, beat } = tracker.read(result, performance.now())
       this.options.onFrame(frame)
       if (beat && !signal.aborted) this.options.onBeat(beat.time, beat.direction, beat.strength)
@@ -89,7 +186,8 @@ export class CameraConductor {
       fallback = true
       busy = true
       clearTimeout(timer)
-      worker?.terminate()
+      thread?.close()
+      void reader?.cancel().catch(() => {})
       worker = undefined
       const { loadInference } = await import('./inference')
       signal.throwIfAborted()
@@ -105,32 +203,15 @@ export class CameraConductor {
     }
 
     const prepare = async () => {
-      if (
-        typeof Worker === 'undefined' ||
-        typeof OffscreenCanvas === 'undefined' ||
-        typeof createImageBitmap === 'undefined'
-      )
-        return loadFallback()
-      try {
-        await new Promise<void>((resolve, reject) => {
-          let ready = false
-          const thread = (worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }))
-          timer = window.setTimeout(reject, 30000)
-          const error = () => (ready ? recover() : reject())
-          thread.onerror = error
-          thread.onmessageerror = error
-          thread.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
-            if (worker !== thread || signal.aborted) return
-            if ('error' in data) error()
-            else if ('ready' in data) {
-              clearTimeout(timer)
-              ready = true
-              resolve()
-            } else apply(data)
-          }
-        })
-      } catch {
-        await loadFallback()
+      thread ??= openThread()
+      if (!thread || !(await thread.ready)) return loadFallback()
+      if (signal.aborted) return
+      const active = (worker = thread.worker)
+      active.onerror = active.onmessageerror = recover
+      active.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
+        if (worker !== active || signal.aborted) return
+        if ('error' in data) recover()
+        else if (!('ready' in data)) apply(data)
       }
     }
 
@@ -160,10 +241,83 @@ export class CameraConductor {
           .catch(recover)
       } else if (engine) {
         try {
-          apply(engine.detect(video, time))
+          const result = engine.detect(video, time)
+          apply(result)
+          if (result.hands.length && !signal.aborted) engine.updateArm(video, time)
         } catch {
           end(failed)
         }
+      }
+    }
+
+    // At most one in-flight frame per detector. A VideoFrame clone for pose
+    // references the same pixels. Hand recognition owns the transferred frame.
+    const submit = (frame: VideoFrame, time: number) => {
+      if (signal.aborted || !worker || busy || time - lastTime < 13) {
+        frame.close()
+        return
+      }
+      if (armWorker && !armBusy && time - lastPose > (missing ? 25 : 122)) {
+        try {
+          armWorker.postMessage({ frame, time })
+          armBusy = true
+          lastPose = time
+        } catch {
+          releaseArm()
+        }
+      }
+      try {
+        worker.postMessage({ frame, time, parallel: !!armWorker }, [frame])
+        busy = true
+        lastTime = time
+        timer = window.setTimeout(recover, 4500)
+      } catch (error) {
+        frame.close()
+        throw error
+      }
+    }
+
+    // A fresh, transferable VideoFrame avoids waiting on the compositor and
+    // copying the preview into an ImageBitmap. Older browsers use the preview.
+    const consume = async () => {
+      type Processor = new (opts: { track: MediaStreamTrack; maxBufferSize: number }) => {
+        readable: ReadableStream<VideoFrame>
+      }
+      const { MediaStreamTrackProcessor: Processor } = window as Window & {
+        MediaStreamTrackProcessor?: Processor
+      }
+      const track = stream?.getVideoTracks()[0]
+      try {
+        if (worker && Processor && track) {
+          reader = new Processor({ track, maxBufferSize: 1 }).readable.getReader()
+          prepareArm()
+          // The preview is already playing. Seed the detector immediately.
+          if (video.readyState >= 2 && typeof VideoFrame !== 'undefined') {
+            try {
+              submit(new VideoFrame(video), performance.now())
+            } catch {
+              /* Some browsers only allow frames from a processor. */
+            }
+          }
+          let offset = Infinity
+          while (worker && !signal.aborted) {
+            const { done, value: frame } = await reader.read()
+            if (done) break
+            // Media timestamps are in microseconds on the track's own clock.
+            // Anchor to the earliest delivery and avoid scoring main-thread stalls.
+            const at = performance.now()
+            const source = frame.timestamp / 1000
+            if (source + offset < at - 250) offset = Infinity
+            offset = Math.min(offset, at - source)
+            submit(frame, source + offset)
+          }
+        }
+      } catch {
+        // Track processors aren't available on every camera/browser pair.
+      } finally {
+        releaseArm()
+        void reader?.cancel().catch(() => {})
+        if (!signal.aborted) raf = requestAnimationFrame(draw)
       }
     }
 
@@ -201,7 +355,7 @@ export class CameraConductor {
         cancelled,
       ])
       signal.throwIfAborted()
-      raf = requestAnimationFrame(draw)
+      void consume()
     } catch (error) {
       if (signal.aborted) throw signal.reason
       this.stop()

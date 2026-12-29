@@ -406,8 +406,8 @@ export default function CameraLesson({ onComplete, onCue, onEnableAudio }: Props
             wrist can still cue beats.
           </p>
           <p>
-            Step back and avoid crossing hands. In game setup, choose Webcam under Controls and allow camera
-            access. Select Manual to turn it off. Hiding the preview keeps tracking active.
+            Step back and avoid crossing hands. In game setup, choose Enable webcam and allow camera access.
+            Select Switch to manual to turn it off. Hiding the preview keeps tracking active.
           </p>
         </details>
       </div>

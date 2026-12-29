@@ -55,7 +55,9 @@ async function assets(root) {
   const folders = new Set(['assets', 'art', 'audio', 'stage', 'vision'])
   async function scan(folder) {
     const base = join(root, folder)
-    for (const item of await readdir(base, { withFileTypes: true })) {
+    const entries = await readdir(base, { withFileTypes: true })
+    const sidecars = new Set(entries.filter((x) => x.isFile() && x.name.endsWith('.br')).map((x) => x.name))
+    for (const item of entries) {
       const name = item.name
       if (!folder && item.isDirectory() && folders.has(name)) {
         await scan(name)
@@ -69,8 +71,10 @@ async function assets(root) {
       if (!type || (folder && ext === '.html')) continue
       const file = join(base, name)
       const { size, mtimeMs } = await stat(file)
+      const brSize = sidecars.has(name + '.br') ? (await stat(file + '.br')).size : 0
       const asset = {
         file,
+        brSize,
         type,
         size,
         etag: `W/"${size}-${mtimeMs}"`,
@@ -124,11 +128,16 @@ async function serve(req, res, files, api) {
     res.writeHead(304)
     return res.end()
   }
-  const gzip = asset.compress && /(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers['accept-encoding'] ?? '')
-  if (gzip) res.setHeader('Content-Encoding', 'gzip')
+  const br =
+    asset.compress && asset.brSize && /(?:^|,)\s*br\s*(?:,|$)/i.test(req.headers['accept-encoding'] ?? '')
+  const gzip = !br && asset.compress && /(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers['accept-encoding'] ?? '')
+  if (br) {
+    res.setHeader('Content-Encoding', 'br')
+    res.setHeader('Content-Length', asset.brSize)
+  } else if (gzip) res.setHeader('Content-Encoding', 'gzip')
   else res.setHeader('Content-Length', asset.size)
   if (req.method === 'HEAD') return res.end()
-  const file = createReadStream(asset.file)
+  const file = createReadStream(br ? asset.file + '.br' : asset.file)
   if (gzip) await pipeline(file, createGzip({ level: 4 }), res)
   else await pipeline(file, res)
 }

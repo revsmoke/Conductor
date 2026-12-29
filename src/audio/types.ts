@@ -1,5 +1,9 @@
 import type { anchors } from './bank'
 
+// Two render quanta at 44.1/48 kHz cover chord construction even when
+// the audio clock advances in a batch while the main thread is busy.
+export const concertLead = 0.006
+
 export type Instrument = keyof typeof anchors
 export const sections = ['strings', 'woodwinds', 'brass', 'percussion'] as const
 export type Section = (typeof sections)[number]

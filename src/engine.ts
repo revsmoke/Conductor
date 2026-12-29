@@ -1,4 +1,5 @@
 import type { Piece, TakeBeat } from './audio'
+import { concertLead } from './audio/types'
 import type { Lesson, Result } from './model'
 
 type Direction = 'down' | 'up' | 'right' | 'left'
@@ -200,7 +201,8 @@ export class Game {
       const drift = this.next
       const bpm = this.bpm
       if (!first && gap < 2.3) this.adjust(gap, 0.44)
-      this.emit(Math.max(now + 0.008, this.countEnd))
+      // Keep the count-in boundary and grade the original gesture time.
+      this.emit(Math.max(now + concertLead, this.countEnd))
       this.waiting = false
       this.register(this.beats.at(-1)!, dir, first ? 0 : t - drift, bpm)
       this.next = t + 60 / this.bpm

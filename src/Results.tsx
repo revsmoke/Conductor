@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, AudioLines, Download, RotateCcw, Sparkles } from 'lucide-react'
 import { byId, grade, lessons, type Result, type Session } from './model'
+import { packTake, readReview } from './coach'
 import { exportMidi } from './audio'
 
 function saveFile(blob: Blob, name: string) {
@@ -56,6 +57,8 @@ export default function Results({ explain, result, session, recording, exit, cha
   const { accuracy, score, streak, xp, errors } = result
   const [url, setUrl] = useState('')
   const replay = useRef<HTMLAudioElement>(null)
+  const upload = useRef<Promise<Blob> | undefined>(undefined)
+  const request = useRef<AbortController | undefined>(undefined)
   const [enabled, setEnabled] = useState(false)
   const [review, setReview] = useState('')
   const [loading, setLoading] = useState(false)
@@ -66,15 +69,30 @@ export default function Results({ explain, result, session, recording, exit, cha
     if (!recording) return
     const url = URL.createObjectURL(recording)
     setUrl(url)
+    let mounted = true
     void fetch('/api/status')
       .then((r) => r.json())
-      .then((r) => setEnabled(!!r.astra))
+      .then((r) => {
+        if (!mounted || !r.astra) return
+        upload.current = packTake(recording).catch(() => recording)
+        setEnabled(true)
+      })
       .catch(() => {})
-    return () => URL.revokeObjectURL(url)
+    return () => {
+      mounted = false
+      request.current?.abort()
+      upload.current = undefined
+      URL.revokeObjectURL(url)
+    }
   }, [recording])
   async function listen() {
     if (!recording || loading) return
+    const abort = (request.current = new AbortController())
     setLoading(true)
+    setReview('')
+    const timeout = window.setTimeout(() => abort.abort(), 55000)
+    const started = performance.now()
+    let first = true
     setFailure(false)
     const q = new URLSearchParams({
       piece: piece.id,
@@ -83,17 +101,27 @@ export default function Results({ explain, result, session, recording, exit, cha
       beats: String(result.take.length),
     })
     try {
+      const payload = (await upload.current) ?? recording
+      const headers = new Headers({ Accept: 'application/x-ndjson' })
+      if (payload !== recording) headers.set('X-Podium-Pack', 'delta2-v1')
       const r = await fetch('/api/listen?' + q, {
         method: 'POST',
-        body: recording,
-        signal: AbortSignal.timeout(55000),
+        body: payload,
+        headers,
+        signal: abort.signal,
       })
-      if (!r.ok) throw Error()
-      const data = await r.json()
-      setReview(data.feedback)
+      await readReview(r, (text) => {
+        if (first && text.trim().split(/\s+/).length >= 3) {
+          first = false
+          performance.measure('podium.astra.first-words', { start: started })
+        }
+        setReview(text)
+      })
+      performance.measure('podium.astra.complete', { start: started })
     } catch {
       setFailure(true)
     } finally {
+      clearTimeout(timeout)
       setLoading(false)
     }
   }
@@ -168,7 +196,7 @@ export default function Results({ explain, result, session, recording, exit, cha
         )}
       </div>
       {enabled && recording && (
-        <div className="listening">
+        <div className="listening" aria-busy={loading} aria-live="polite">
           {review ? (
             <>
               <div className="eyebrow">
@@ -176,6 +204,14 @@ export default function Results({ explain, result, session, recording, exit, cha
                 Astra’s notes
               </div>
               <p>{review}</p>
+              {failure && (
+                <>
+                  <small>Review interrupted. Only part of the feedback arrived.</small>
+                  <button className="link" onClick={listen}>
+                    Ask Astra again
+                  </button>
+                </>
+              )}
             </>
           ) : (
             <>
