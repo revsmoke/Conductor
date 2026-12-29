@@ -1,0 +1,105 @@
+{
+  "metadata": {
+    "browser": "161.0.8219.4",
+    "cpu": "Apple M4 Pro",
+    "platform": "darwin",
+    "arch": "arm64",
+    "viewport": {
+      "width": 1366,
+      "height": 820
+    },
+    "network": {
+      "offline": false,
+      "latency": 40,
+      "downloadThroughput": 2500000,
+      "uploadThroughput": 1250000
+    }
+  },
+  "runs": [
+    {
+      "homeBytes": 5846559,
+      "setupMs": 303.7,
+      "countInMs": 144,
+      "drawCalls": 20,
+      "cueMs": [8.442, 14.042, 13.08, 8.438, 11.122, 8.606, 8.952, 8.338],
+      "streak": 8,
+      "fps": 59.475,
+      "busyPct": 5.047,
+      "fcpMs": 360,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+      "rate": 48000,
+      "baseMs": 5.333333333333333,
+      "outputMs": 0
+    },
+    {
+      "homeBytes": 5846559,
+      "setupMs": 303.6,
+      "countInMs": 18.3,
+      "drawCalls": 20,
+      "cueMs": [8.688, 9.609, 10.669, 8.774, 8.04, 12.886, 10.984, 9.315],
+      "streak": 8,
+      "fps": 60.003,
+      "busyPct": 4.76,
+      "fcpMs": 240,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+      "rate": 48000,
+      "baseMs": 5.333333333333333,
+      "outputMs": 0
+    },
+    {
+      "homeBytes": 5846559,
+      "setupMs": 303.5,
+      "countInMs": 19.4,
+      "drawCalls": 20,
+      "cueMs": [8.852, 9.32, 10.41, 8.704, 9.29, 11.008, 13.295, 10.435],
+      "streak": 8,
+      "fps": 60.002,
+      "busyPct": 4.749,
+      "fcpMs": 240,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+      "rate": 48000,
+      "baseMs": 5.333333333333333,
+      "outputMs": 0
+    },
+    {
+      "homeBytes": 5846559,
+      "setupMs": 307.1,
+      "countInMs": 21.7,
+      "drawCalls": 20,
+      "cueMs": [8.864, 9.195, 13.07, 10.74, 9.337, 11.469, 9.952, 8.341],
+      "streak": 8,
+      "fps": 60.003,
+      "busyPct": 7.147,
+      "fcpMs": 244,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+      "rate": 48000,
+      "baseMs": 5.333333333333333,
+      "outputMs": 0
+    },
+    {
+      "homeBytes": 5846559,
+      "setupMs": 309,
+      "countInMs": 20.7,
+      "drawCalls": 20,
+      "cueMs": [13.961, 13.598, 9.043, 10.91, 8.765, 12.433, 8.518, 11.564],
+      "streak": 8,
+      "fps": 60.003,
+      "busyPct": 7.204,
+      "fcpMs": 248,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+      "rate": 48000,
+      "baseMs": 5.333333333333333,
+      "outputMs": 0
+    }
+  ],
+  "summary": {
+    "homeBytes": 5846559,
+    "setupMs": 303.7,
+    "countInMs": 20.7,
+    "drawCalls": 20,
+    "fps": 60.003,
+    "busyPct": 5.047,
+    "fcpMs": 244,
+    "cueP95Ms": 13.598
+  }
+}
