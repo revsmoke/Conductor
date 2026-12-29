@@ -15,7 +15,7 @@ const fixtures = await Promise.all(
     return 'data:image/jpeg;base64,' + Buffer.from(await response.arrayBuffer()).toString('base64')
   }),
 )
-const outDir = await mkdtemp(join(tmpdir(), 'maestro-camera-'))
+const outDir = await mkdtemp(join(tmpdir(), 'the-podium-camera-'))
 const config = {
   configFile: false,
   worker: { format: 'es' },

@@ -1,13 +1,15 @@
-# Maestro
+# The Podium
+
+[Play The Podium](https://thepodium.fun/) · [Start a lesson](https://thepodium.fun/#academy)
 
 Conduct an orchestra with your webcam, mouse, keyboard or touchscreen. Practice one beat at a time, then lead the entire ensemble in concert mode.
 
-![Maestro key art](public/art/joy.webp)
+![The Podium key art](public/art/joy.webp)
 
 ## Play
 
 - **Academy** offers four short lessons. Aim for 65% accuracy to pass. The moving dot demonstrates the stroke and each numbered target marks a beat.
-- **Podium** opens Beethoven's *Ode to Joy*. Choose a virtual ensemble, then select *Start conducting*. The Repertoire also contains studies drawn from Mozart, Strauss, Vivaldi and Grieg.
+- **Conduct** opens Beethoven's *Ode to Joy*. Choose a virtual ensemble, then select *Start conducting*. The Repertoire also contains studies drawn from Mozart, Strauss, Vivaldi and Grieg.
 - **Guided practice** continues between gestures and follows gradual changes in tempo. **Concert mode** waits for each cue. A silent conductor can leave a phrase suspended. Each cue schedules the next beat and its subdivisions.
 - In four, go down, left, right, up. In three, go down, right, up. [More on basic patterns](https://music-theory-practice.com/guides/conducting-patterns).
 - Choose **Webcam** to enable local hand and arm tracking. Give clear right-hand strokes. Raise your left hand for a crescendo. Close your right fist to withhold cues. Use a well-lit room and open the standalone HTTPS site if an embedded browser blocks the camera.

@@ -13,10 +13,10 @@ const privateValue = 'private-fixture-value'
 const js = 'const tempo = 90;\n'.repeat(128)
 
 before(async () => {
-  scratch = await mkdtemp(join(tmpdir(), 'maestro-static-'))
+  scratch = await mkdtemp(join(tmpdir(), 'the-podium-static-'))
   const root = join(scratch, 'dist')
   const files = {
-    'index.html': '<title>Maestro</title>',
+    'index.html': '<title>The Podium</title>',
     'baton.svg': '<svg/>',
     'assets/app-abc12345.js': js,
     'assets/theme.css': 'body{}',
@@ -77,7 +77,7 @@ test('root serves only the HTML entry with camera and local WASM permissions', a
   assert.match(headers['content-security-policy'], /'wasm-unsafe-eval'/)
   assert.match(headers['content-security-policy'], /media-src 'self' blob:/)
   assert.equal(headers['cache-control'], 'no-cache')
-  assert.equal(body.toString(), '<title>Maestro</title>')
+  assert.equal(body.toString(), '<title>The Podium</title>')
   assert.equal((await read('/unlisted')).status, 404)
 })
 

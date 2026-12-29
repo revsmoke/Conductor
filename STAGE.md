@@ -1,6 +1,6 @@
 # The concert stage
 
-Maestro seats 90 stylized players in three string arcs and four raised rows. The venues are original interpretations of four concert settings. The Vienna setting has a pipe organ, Berlin uses folded reflectors, London has coffered panels and New York has a rippled wood wall. The visuals depict fictional musicians and make no claim of affiliation with a performing group.
+The Podium seats 90 stylized players in three string arcs and four raised rows. The venues are original interpretations of four concert settings. The Vienna setting has a pipe organ, Berlin uses folded reflectors, London has coffered panels and New York has a rippled wood wall. The visuals depict fictional musicians and make no claim of affiliation with a performing group.
 
 ## Building the assets
 

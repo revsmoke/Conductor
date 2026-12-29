@@ -209,7 +209,7 @@ function App() {
         <div className="bar wrap">
           <button className="logo" onClick={() => navigate('Podium')}>
             <img src="/baton.svg" alt="" width="42" height="42" />
-            Maestro
+            <span><em>The</em> Podium</span>
           </button>
           <nav aria-label="Main">
             {tabs.map((tab, i) => {
@@ -217,7 +217,7 @@ function App() {
               return (
                 <a href={'#' + tab.toLowerCase()} key={tab} aria-current={page === tab ? 'page' : undefined}>
                   <Icon size={18} />
-                  {tab}
+                  {tab === 'Podium' ? 'Conduct' : tab}
                 </a>
               )
             })}

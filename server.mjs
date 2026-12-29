@@ -150,6 +150,6 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const { api } = await import('./coach.mjs')
   const app = await createApp(api)
   app.listen(Number(process.env.PORT || 3000), '0.0.0.0', () => {
-    console.log('Maestro listening on port', app.address().port)
+    console.log('The Podium listening on port', app.address().port)
   })
 }

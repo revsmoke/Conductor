@@ -1,4 +1,4 @@
-// This endpoint accepts only Maestro's bounded mono mix and a few numbers.
+// This endpoint accepts only The Podium's bounded mono mix and a few numbers.
 // It never needs camera frames, a microphone, a user prompt or stored audio.
 const pieces = new Map([
   ['joy', 'Ode to Joy, Beethoven'],

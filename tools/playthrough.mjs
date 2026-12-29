@@ -12,6 +12,9 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   const click = async (t) => page.getByText(t, { exact: true }).first().click()
   await page.goto(process.argv[2] || 'http://localhost:3000/')
+  assert.match(await page.title(), /^The Podium/)
+  await page.getByRole('button', { name: 'The Podium', exact: true }).waitFor()
+  assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), 'https://thepodium.fun/')
   await click('Preview')
   await page.waitForTimeout(700)
   await click('Stop')
@@ -53,6 +56,7 @@ try {
     ['Audio', 'RIFF'],
   ]) {
     const [dl] = await Promise.all([page.waitForEvent('download'), click(label)])
+    assert.equal(dl.suggestedFilename(), 'the-podium-joy.' + (label === 'MIDI' ? 'mid' : 'wav'))
     const bytes = await readFile(await dl.path())
     assert.equal(bytes.toString('ascii', 0, 4), header)
   }

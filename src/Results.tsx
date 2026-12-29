@@ -142,13 +142,13 @@ export default function Results({ result, session, recording, exit, change, setu
       <div className="downloads">
         <button
           className="link"
-          onClick={() => saveFile(exportMidi(piece, result.take), piece.id + '-maestro.mid')}
+          onClick={() => saveFile(exportMidi(piece, result.take), 'the-podium-' + piece.id + '.mid')}
         >
           <Download size={15} />
           MIDI
         </button>
         {recording && (
-          <button className="link" onClick={() => saveFile(recording, piece.id + '-maestro.wav')}>
+          <button className="link" onClick={() => saveFile(recording, 'the-podium-' + piece.id + '.wav')}>
             <Download size={15} />
             Audio
           </button>
