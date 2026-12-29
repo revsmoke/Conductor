@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env*
+!.env.example
+.firecrawl/
+.tmp/
+.DS_Store
+*.log
+*.tsbuildinfo
+__pycache__/

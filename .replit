@@ -1,0 +1,13 @@
+entrypoint = "server.mjs"
+modules = ["nodejs-22"]
+run = "npm ci --include=dev && npm run build && npm start"
+
+[deployment]
+deploymentTarget = "autoscale"
+build = "npm ci --include=dev && npm run build"
+run = "npm start"
+ignore = [".env*", ".firecrawl/", ".tmp/", ".git/"]
+
+[[ports]]
+localPort = 3000
+externalPort = 80
