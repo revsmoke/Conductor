@@ -1,14 +1,7 @@
 // Real browser permissions flow in isolation. No physical camera, mic or paid service.
-import { chromium, webkit } from 'playwright'
+import { launchBrowser } from './test-browser.mjs'
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
-const browser =
-  process.env.PODIUM_BROWSER === 'webkit'
-    ? await webkit.launch()
-    : await chromium.launch({
-        channel: existsSync(chromium.executablePath()) ? undefined : 'chrome',
-        args: ['--enable-gpu'],
-      })
+const browser = await launchBrowser(['--enable-gpu'])
 const url = process.argv[2] || 'http://localhost:3000/'
 const image = await fetch('https://storage.googleapis.com/mediapipe-assets/thumb_up.jpg')
 assert.ok(image.ok)

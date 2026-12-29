@@ -1,15 +1,9 @@
 // Run against an existing build. The camera permission and video stream are simulated.
 import assert from 'node:assert/strict'
-import { chromium, webkit } from 'playwright'
-import { existsSync } from 'node:fs'
+import { launchBrowser } from './test-browser.mjs'
 
 const base = process.argv[2] || 'http://localhost:3000/'
-const browser =
-  process.env.PODIUM_BROWSER === 'webkit'
-    ? await webkit.launch()
-    : await chromium.launch({
-        channel: existsSync(chromium.executablePath()) ? undefined : 'chrome',
-      })
+const browser = await launchBrowser()
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 850 } })
   page.setDefaultTimeout(9000)
@@ -81,8 +75,17 @@ try {
       const video = document.createElement('canvas')
       video.width = 640
       video.height = 480
-      video.getContext('2d').fillRect(0, 0, 640, 480)
-      return (window.testVideo = video.captureStream(20))
+      // WebKit only delivers frames when the source changes after capture starts.
+      const feed = (window.testVideo = video.captureStream(20))
+      const ctx = video.getContext('2d')
+      function draw(time) {
+        if (!feed.active) return
+        ctx.fillStyle = Math.floor(time / 100) % 2 ? '#444' : '#454545'
+        ctx.fillRect(0, 0, 640, 480)
+        requestAnimationFrame(draw)
+      }
+      requestAnimationFrame(draw)
+      return feed
     }
   })
   await click('Enable webcam')
