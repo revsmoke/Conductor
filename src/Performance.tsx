@@ -415,8 +415,8 @@ function Room({ session, prefs, patch, exit, complete, change }: Props) {
               <label className="setup-row">
                 <strong>Tempo · {tempo} BPM</strong>
                 <select value={speed} onChange={(e) => setSpeed(+e.target.value)} aria-label="Starting tempo">
-                  <option value=".65">65% · Slow</option>
-                  <option value=".85">85% · Relaxed</option>
+                  <option value="0.65">65% · Slow</option>
+                  <option value="0.85">85% · Relaxed</option>
                   <option value="1">100% · Original</option>
                   <option value="1.15">115% · Fast</option>
                 </select>

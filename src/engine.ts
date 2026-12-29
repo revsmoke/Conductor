@@ -105,12 +105,15 @@ export class Game {
     return limit(Math.floor(((this.sound.now() - this.countStart) * this.bpm) / 60) + 1, 0, this.meter)
   }
   get accuracy() {
-    return this.current < 0 && !this.hits.length
-      ? 0
-      : Math.round(
-          (Math.max(0, this.hits.reduce((a, h) => a + h.value, 0) - this.penalty) * 100) /
-            Math.max(this.current + 1, this.hits.length, 1),
-        )
+    // Do not count an unanswered beat as a miss until its input window closes.
+    let judged = 0
+    let earned = 0
+    for (const b of this.beats)
+      if (b.hit) {
+        judged++
+        earned += b.hit.value
+      }
+    return judged ? Math.round((100 * Math.max(0, earned - this.penalty)) / judged) : 0
   }
   get target() {
     const last = this.beats.at(-1)

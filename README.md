@@ -24,7 +24,7 @@ npm run build
 npm start
 ```
 
-Open http://localhost:3000. Set PORT to change the production listener. For frontend development use `npm run dev` with the Node service on port 3000 for coaching. Run `npm test` for gameplay, vision, score, MIDI, server and coaching tests. A Playwright installation with Chrome or Chromium supports the optional rendering and camera checks below.
+Open http://localhost:3000. Set PORT to change the production listener. For frontend development use `npm run dev` with the Node service on port 3000 for coaching. With the server running, use `node tools/playthrough.mjs` for a full browser playthrough with Playwright. Run `npm test` for gameplay, vision, score, MIDI, server and coaching tests. A Playwright installation with Chrome or Chromium supports the optional rendering and camera checks below.
 
 ## Architecture and source notes
 
