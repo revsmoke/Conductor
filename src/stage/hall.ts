@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { type Chairs, type Lights, placement, randomStream } from './ensemble'
+import { cameraCenter, type Chairs, type Lights, placement, randomStream } from './ensemble'
 
 /** Generate the wood grain and bake contact shadows for this exact seating
  * chart once. Every riser samples the same atlas in world coordinates. */
@@ -114,11 +114,15 @@ function luminosity(glows: Glow[], lights: Lights) {
       varying vec3 tint;
       varying vec2 strength;
       void main() {
-        vUv=uv;
+        // Fit each shaft to its actual trapezoid instead of shading the
+        // transparent corners of a full-width rectangle.
+        float radius=glow.y>0. ? 1.04-.90*uv.y : 1.;
+        vec3 local=vec3(position.x*radius,position.yz);
+        vUv=local.xy+.5;
         tint=instanceColor;
         strength=glow;
         vec4 center=modelViewMatrix*instanceMatrix*vec4(.0,.0,.0,1.);
-        vec4 offset=instanceMatrix*vec4(position,.0);
+        vec4 offset=instanceMatrix*vec4(local,.0);
         gl_Position=projectionMatrix*(center+offset);
       }`,
       fragmentShader: /*glsl*/ `
@@ -128,12 +132,14 @@ function luminosity(glows: Glow[], lights: Lights) {
       uniform float accent;
       void main() {
         vec2 p=vUv*2.-1.;
-        float d=length(p);
-        float alpha=pow(max(0.,1.-d),3.);
+        float alpha;
         if (strength.y>.0) {
           float t=vUv.y;
           float a=abs(p.x)/(.14+.90*(1.-t));
           alpha=(1.-smoothstep(.03,1.,a))*pow(t,.7)*smoothstep(.0,.15,1.-t);
+        } else {
+          float x=max(0.,1.-length(p));
+          alpha=x*x*x;
         }
         gl_FragColor=vec4(tint,strength.x*alpha*(1.+.34*accent));
       }`,
@@ -190,21 +196,22 @@ function dust(lights: Lights) {
   return new T.Points(geometry, material)
 }
 
-/** Architectural elements share two geometry batches. A fixed copper light
- * gradient makes the organ pipes read at small sizes without a shadow pass. */
-function fittings(pieces: Module[], pipe = false) {
+/** The balcony and organ are static. Bake their world coordinates once
+ * and skip faces that point away from every possible camera position. */
+function fittings(boxes: Module[], pipes: Module[]) {
   const material = new T.ShaderMaterial({
+    vertexColors: true,
     vertexShader: /*glsl*/ `
       varying vec3 shade;
       void main(){
-        vec4 world=instanceMatrix*vec4(position,1.);
-        vec3 n=normalize(mat3(instanceMatrix)*normal);
+        vec4 world=vec4(position,1.);
+        vec3 n=normal;
         float k=dot(n,normalize(vec3(-.69,.31,.91)));
         float edge=pow(max(0.,dot(n,normalize(vec3(.54,.33,.91)))),6.);
         float l=.24+.77*max(k,0.)+.42*max(n.y,.0)+edge*1.35;
         float vertical=.075+.82*exp(-.56*abs(world.y-2.45));
         float depth=1.-smoothstep(9.,15.,abs(world.x))*.37;
-        shade=instanceColor*pow(l,1.24)*vertical*depth;
+        shade=color*pow(l,1.24)*vertical*depth;
         shade+=vec3(.003,.004,.012)*(.91-.22*vertical);
         if (world.z < -10.1 && abs(world.x)<8.1) {
           float spot=pow(max(.0,cos(world.x*1.36)),3.);
@@ -220,21 +227,60 @@ function fittings(pieces: Module[], pipe = false) {
         #include <colorspace_fragment>
       }`,
   })
+  const pieces: [Module[], T.BufferGeometry][] = [
+    [boxes, new T.BoxGeometry()],
+    [pipes, new T.CylinderGeometry(0.5, 0.5, 1, 12)],
+  ]
+  const count = pieces.reduce((n, [items, g]) => n + items.length * g.getAttribute('position').count, 0)
+  const pos = new Float32Array(count * 3),
+    normals = new Float32Array(count * 3),
+    colors = new Float32Array(count * 3)
+  const indices: number[] = []
   const obj = new T.Object3D()
-  const mesh = new T.InstancedMesh(
-    pipe ? new T.CylinderGeometry(0.5, 0.5, 1, 12) : new T.BoxGeometry(),
-    material,
-    pieces.length,
-  )
-  for (const [i, [x, y, z, w, h, d, color, rot = 0, tilt = 0]] of pieces.entries()) {
-    obj.position.set(x, y, z)
-    obj.rotation.set(0, rot, tilt, 'YXZ')
-    obj.scale.set(w, h, d)
-    obj.updateMatrix()
-    mesh.setMatrixAt(i, obj.matrix)
-    mesh.setColorAt(i, new T.Color(color))
+  const vertex = new T.Vector3(),
+    n = new T.Vector3(),
+    color = new T.Color()
+  let offset = 0
+  for (const [items, geometry] of pieces) {
+    const points = geometry.getAttribute('position'),
+      facing = geometry.getAttribute('normal')
+    const idx = geometry.getIndex()!
+    for (const [x, y, z, w, h, d, tint, rot = 0, tilt = 0] of items) {
+      obj.position.set(x, y, z)
+      obj.rotation.set(0, rot, tilt, 'YXZ')
+      obj.scale.set(w, h, d)
+      obj.updateMatrix()
+      color.setHex(tint)
+      for (let i = 0; i < points.count; i++) {
+        const o = (offset + i) * 3
+        vertex.fromBufferAttribute(points, i).applyMatrix4(obj.matrix).toArray(pos, o)
+        n.fromBufferAttribute(facing, i).applyQuaternion(obj.quaternion).toArray(normals, o)
+        color.toArray(colors, o)
+      }
+      for (let i = 0; i < idx.count; i += 3) {
+        const a = idx.getX(i) + offset,
+          b = idx.getX(i + 1) + offset,
+          c = idx.getX(i + 2) + offset
+        // Box faces have constant normals. Let the GPU cull curved surfaces.
+        const k = 3 * a
+        if (
+          items !== boxes ||
+          -normals[k] * pos[k] +
+            normals[k + 1] * (cameraCenter.y - pos[k + 1]) +
+            normals[k + 2] * (cameraCenter.z - pos[k + 2]) >
+            -0.5
+        )
+          indices.push(a, b, c)
+      }
+      offset += points.count
+    }
   }
-  return mesh
+  const mesh = new T.BufferGeometry()
+  mesh.setAttribute('position', new T.BufferAttribute(pos, 3))
+  mesh.setAttribute('normal', new T.BufferAttribute(normals, 3))
+  mesh.setAttribute('color', new T.BufferAttribute(colors, 3))
+  mesh.setIndex(indices)
+  return new T.Mesh(mesh, material)
 }
 
 export function hall(chairs: Chairs, lights: Lights, venue = 0) {
@@ -383,7 +429,6 @@ export function hall(chairs: Chairs, lights: Lights, venue = 0) {
     const [x, z] = placement(p, 1.04, p.stand + 0.15)
     lightsAt.push([x, p.y + 1.07, z, 0.76, 0.51, 0xffc679, 0.31])
   }
-  group.add(floor(chairs), fittings(boxes), luminosity(lightsAt, lights), dust(lights))
-  if (pipes.length) group.add(fittings(pipes, true))
+  group.add(floor(chairs), fittings(boxes, pipes), luminosity(lightsAt, lights), dust(lights))
   return group
 }

@@ -36,7 +36,7 @@ Open http://localhost:3000. Set PORT to change the production listener. For fron
 
 - Open Chrome DevTools Performance, record a run and filter User Timing for `podium.`. From setup, `camera.first-hand` includes permission time. During play, `camera.turn-to-cue` measures from the detected turn frame to the game receiving a scored cue. In Concert mode, `concert.turn-to-scheduled-beat` also includes the audio scheduling lead. The live preview shows frame processing time. Physical motion, speaker output and perceived latency need separate measurements.
 - On the results screen, `astra.first-words` and `astra.complete` mark feedback from the listening request. The Network panel shows the upload size, server upload and decode time, and upstream response header delay. These diagnostics stay in the browser.
-- Run `node tools/camera-setup.mjs http://localhost:3000/` to test the webcam choice, simulated movement, permission failures, cancellation, switching inputs and cleanup. It downloads a MediaPipe hand fixture and never opens the physical camera.
+- Run `node tools/camera-setup.mjs http://localhost:3000/` to test the webcam choice, simulated movement, permission failures, cancellation, switching inputs and cleanup. It downloads a MediaPipe hand fixture and uses a simulated video source. For WebKit, install the matching Playwright browser with `npx playwright install webkit` and prefix the camera, tutorial or playthrough command with `PODIUM_BROWSER=webkit`.
 - The build creates Brotli copies of frequently used files. Browsers can also request gzip or the original assets. The featured and detail screens retain the full-size artwork. The four smaller cards use 800-pixel WebP derivatives.
 
 ## Architecture and source notes

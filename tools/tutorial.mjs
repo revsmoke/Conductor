@@ -1,12 +1,15 @@
 // Run against an existing build. The camera permission and video stream are simulated.
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright'
+import { chromium, webkit } from 'playwright'
 import { existsSync } from 'node:fs'
 
 const base = process.argv[2] || 'http://localhost:3000/'
-const browser = await chromium.launch({
-  channel: existsSync(chromium.executablePath()) ? undefined : 'chrome',
-})
+const browser =
+  process.env.PODIUM_BROWSER === 'webkit'
+    ? await webkit.launch()
+    : await chromium.launch({
+        channel: existsSync(chromium.executablePath()) ? undefined : 'chrome',
+      })
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 850 } })
   page.setDefaultTimeout(9000)
@@ -59,7 +62,7 @@ try {
   await chapter('Webcam', 'Conduct with both hands')
   await page.evaluate(() => {
     window.requests = 0
-    navigator.mediaDevices.getUserMedia = async () => {
+    Object.getPrototypeOf(navigator.mediaDevices).getUserMedia = async () => {
       window.requests++
       throw new DOMException('blocked', 'NotAllowedError')
     }
@@ -73,7 +76,7 @@ try {
   await page.getByText(/Camera access is blocked/).waitFor()
   assert.equal(await page.evaluate(() => window.requests), 1)
   await page.evaluate(() => {
-    navigator.mediaDevices.getUserMedia = async (options) => {
+    Object.getPrototypeOf(navigator.mediaDevices).getUserMedia = async (options) => {
       if (options.audio !== false) throw Error('Unexpected microphone request')
       const video = document.createElement('canvas')
       video.width = 640

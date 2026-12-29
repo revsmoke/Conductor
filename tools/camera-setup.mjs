@@ -1,11 +1,14 @@
 // Real browser permissions flow in isolation. No physical camera, mic or paid service.
-import { chromium } from 'playwright'
+import { chromium, webkit } from 'playwright'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-const browser = await chromium.launch({
-  channel: existsSync(chromium.executablePath()) ? undefined : 'chrome',
-  args: ['--enable-gpu'],
-})
+const browser =
+  process.env.PODIUM_BROWSER === 'webkit'
+    ? await webkit.launch()
+    : await chromium.launch({
+        channel: existsSync(chromium.executablePath()) ? undefined : 'chrome',
+        args: ['--enable-gpu'],
+      })
 const url = process.argv[2] || 'http://localhost:3000/'
 const image = await fetch('https://storage.googleapis.com/mediapipe-assets/thumb_up.jpg')
 assert.ok(image.ok)
@@ -47,7 +50,7 @@ try {
     await img.decode()
     window.calls = []
     window.mode = 'deny'
-    navigator.mediaDevices.getUserMedia = async (options) => {
+    Object.getPrototypeOf(navigator.mediaDevices).getUserMedia = async (options) => {
       window.calls.push(options)
       if (window.mode === 'deny') throw new DOMException('denied', 'NotAllowedError')
       const c = document.createElement('canvas')

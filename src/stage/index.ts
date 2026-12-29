@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { ensemble, type Levels, seating, sections, stageLights } from './ensemble'
+import { ensemble, cameraCenter, type Levels, seating, sections, stageLights } from './ensemble'
 import { hall } from './hall'
 
 export type Stage = {
@@ -11,14 +11,16 @@ export type Stage = {
 }
 
 function release(group: T.Object3D) {
+  const materials = new Set<T.Material>()
   group.traverse((node) => {
     if (node instanceof T.InstancedMesh) node.dispose()
     if (node instanceof T.Mesh || node instanceof T.Points) {
       node.geometry.dispose()
       if (node.material.map) node.material.map.dispose()
-      node.material.dispose()
+      materials.add(node.material)
     }
   })
+  for (const material of materials) material.dispose()
 }
 
 const clamp = (v: number) => Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0))
@@ -38,6 +40,9 @@ export function createStage(canvas: HTMLCanvasElement, venue = 0): Stage {
     })
     if (!context) throw new Error('WebGL 2 unavailable')
     renderer = new T.WebGLRenderer({ canvas, context, alpha: true })
+    // All motion lives in uniforms. The two translucent effects are additive,
+    // so their blending order is independent of the camera's slow drift.
+    renderer.sortObjects = false
   } catch {
     still()
     return {
@@ -126,8 +131,8 @@ export function createStage(canvas: HTMLCanvasElement, venue = 0): Stage {
     const drift = reducedMotion ? 0 : 1
     camera.position.set(
       0.32 * drift * Math.sin(t * 0.147),
-      6.75 + drift * 0.084 * Math.cos(t * 0.197),
-      12.98 + drift * 0.12 * Math.cos(t * 0.143),
+      cameraCenter.y + drift * 0.084 * Math.cos(t * 0.197),
+      cameraCenter.z + drift * 0.12 * Math.cos(t * 0.143),
     )
     camera.lookAt(0, 0.94, -1.54)
     renderer.render(scene, camera)
@@ -141,7 +146,9 @@ export function createStage(canvas: HTMLCanvasElement, venue = 0): Stage {
         return
       }
       scene.background = new T.Color(0x0a0912)
-      scene.add(hall(chairs, lights, venue), players)
+      scene.add(players, hall(chairs, lights, venue))
+      scene.updateMatrixWorld()
+      scene.matrixWorldAutoUpdate = false
       loaded = true
       if (!lost) frame = requestAnimationFrame(tick)
     })

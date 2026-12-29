@@ -1,11 +1,14 @@
 // Run against an existing production server. This uses a clean browser profile.
-import { chromium } from 'playwright'
+import { chromium, webkit } from 'playwright'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
-const browser = await chromium.launch({
-  channel: existsSync(chromium.executablePath()) ? undefined : 'chrome',
-})
+const browser =
+  process.env.PODIUM_BROWSER === 'webkit'
+    ? await webkit.launch()
+    : await chromium.launch({
+        channel: existsSync(chromium.executablePath()) ? undefined : 'chrome',
+      })
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 820 } })
   const errors = []
